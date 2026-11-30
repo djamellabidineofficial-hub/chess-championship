@@ -705,7 +705,7 @@
 
         <div class="row between" style="margin: 12px 0 16px; flex-wrap: wrap; gap: 10px;">
           <p style="margin: 0; font-size: 14px; color: var(--muted);">Database Export:</p>
-          <div style="display: flex; gap: 8px;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <a href="./participants_database.xls" download="chess_competition_standings.xls" class="chip" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
               Excel (.xls)
             </a>
@@ -715,11 +715,14 @@
             <a href="./game_scans_log.csv" download="chess_scans_log.csv" class="chip" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
               Scans Log CSV
             </a>
+            <button type="button" id="btn-toggle-qr-station" class="chip" style="border-color: rgba(121, 174, 68, 0.4); color: var(--green);">
+              Show QR Station
+            </button>
           </div>
         </div>
 
         <!-- Activity Responsible QR Station Card (Standard for all rounds) -->
-        <div class="card glass-auth-card" style="border: 1.5px solid rgba(121, 174, 68, 0.35);">
+        <div id="admin-qr-station-card" class="card glass-auth-card" style="border: 1.5px solid rgba(121, 174, 68, 0.35);" hidden>
           <span class="side-light-circle left" aria-hidden="true"></span>
           <span class="side-light-circle right" aria-hidden="true"></span>
           
