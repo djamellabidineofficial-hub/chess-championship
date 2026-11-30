@@ -91,24 +91,55 @@ http
         queryStringParameters: Object.fromEntries(url.searchParams),
       });
       res.writeHead(result.statusCode, result.headers);
-      res.end(result.body);
+      if (result.isBase64Encoded) {
+        res.end(Buffer.from(result.body, "base64"));
+      } else {
+        res.end(result.body);
+      }
       return;
     }
 
     const requested = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
+    // Block direct access to QR assets (must be accessed via protected /api/admin/qr-asset)
+    if (requested.includes("win_qr") || requested.includes("draw_qr")) {
+      res.writeHead(404, {
+        "Content-Type": "text/plain",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      });
+      res.end("Not found");
+      return;
+    }
     const file = path.normalize(path.join(PUBLIC, requested));
     if (!file.startsWith(PUBLIC)) {
-      res.writeHead(403);
+      res.writeHead(403, {
+        "Content-Type": "text/plain",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      });
       res.end("Forbidden");
       return;
     }
     fs.readFile(file, (err, data) => {
       if (err) {
-        res.writeHead(404);
+        res.writeHead(404, {
+          "Content-Type": "text/plain",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        });
         res.end("Not found");
         return;
       }
-      res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+      res.writeHead(200, {
+        "Content-Type": TYPES[path.extname(file)] || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      });
       res.end(data);
     });
   })

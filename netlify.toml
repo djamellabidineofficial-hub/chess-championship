@@ -4,11 +4,32 @@
 
 [functions]
   node_bundler = "esbuild"
+  included_files = ["server-assets/**"]
+
+# Force HTTPS redirect
+[[redirects]]
+  from = "http://*"
+  to = "https://:splat"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
   status = 200
+
+# Block direct access to QR code assets (serve only via authenticated API)
+[[redirects]]
+  from = "/win_qr.*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/draw_qr.*"
+  to = "/404.html"
+  status = 404
+  force = true
 
 # --- Security Headers ---
 [[headers]]

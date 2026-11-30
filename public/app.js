@@ -428,6 +428,7 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
     const res = await fetch(`${API_BASE}/${path}`, {
       method,
       headers: reqHeaders,
+      credentials: "same-origin",
       body: body ? JSON.stringify(body) : undefined,
     });
 
@@ -1128,48 +1129,142 @@ const adminAreaBox = $("#admin-area");
 const adminLoginMsg = $("#admin-login-msg");
 const adminPass = $("#admin-pass");
 
-function checkAdminAuth() {
+let adminWinQrBlobUrl = null;
+let adminDrawQrBlobUrl = null;
+
+async function checkAdminAuth() {
+  try {
+    const res = await api("admin/check");
+    if (res && res.admin) {
+      if (adminLoginBox) adminLoginBox.hidden = true;
+      if (adminAreaBox) adminAreaBox.hidden = false;
+      loadAdmin();
+      loadAdminStandardQRs();
+      return;
+    }
+  } catch {}
+
   const token = adminToken.get();
   if (!token) {
     if (adminLoginBox) adminLoginBox.hidden = false;
     if (adminAreaBox) adminAreaBox.hidden = true;
+    clearAdminQRDisplays();
   } else {
-    if (adminLoginBox) adminLoginBox.hidden = true;
-    if (adminAreaBox) adminAreaBox.hidden = false;
-    loadAdmin();
+    try {
+      await api("admin/challenges");
+      if (adminLoginBox) adminLoginBox.hidden = true;
+      if (adminAreaBox) adminAreaBox.hidden = false;
+      loadAdmin();
+      loadAdminStandardQRs();
+    } catch {
+      adminToken.set(null);
+      if (adminLoginBox) adminLoginBox.hidden = false;
+      if (adminAreaBox) adminAreaBox.hidden = true;
+      clearAdminQRDisplays();
+    }
   }
 }
 
 $("#admin-login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const token = adminPass ? adminPass.value.trim() : "";
-  if (!token) return;
+  const password = adminPass ? adminPass.value.trim() : "";
+  if (!password) return;
 
-  adminToken.set(token);
-  setMsg(adminLoginMsg, "Verifying token...", true);
+  setMsg(adminLoginMsg, "Verifying credentials...", true);
 
   try {
-    await api("admin/challenges");
+    await api("admin/login", {
+      method: "POST",
+      body: { password },
+    });
+    adminToken.set(password);
     setMsg(adminLoginMsg, "");
+    if (adminPass) adminPass.value = "";
     checkAdminAuth();
-  } catch {
+  } catch (err) {
     adminToken.set(null);
-    setMsg(adminLoginMsg, "Invalid password. Enter the arbiter admin password.", false);
+    setMsg(adminLoginMsg, err.message || "Invalid password. Enter the arbiter admin password.", false);
   }
 });
 
-$("#admin-logout")?.addEventListener("click", () => {
+$("#admin-logout")?.addEventListener("click", async () => {
+  try {
+    await api("admin/logout", { method: "POST" });
+  } catch {}
   adminToken.set(null);
+  clearAdminQRDisplays();
   checkAdminAuth();
 });
 
-$("#refresh-admin")?.addEventListener("click", loadAdmin);
+$("#refresh-admin")?.addEventListener("click", () => {
+  loadAdmin();
+  loadAdminStandardQRs();
+});
 
-// Standard Tournament QR Codes (For all rounds)
-const STD_WIN_CODE = "CHESS-WIN-2PTS";
-const STD_DRAW_CODE = "CHESS-DRAW-1PT";
+// Securely load standard QR code assets via authenticated endpoint
+async function loadAdminStandardQRs() {
+  const winHolder = document.getElementById("standard-win-holder");
+  const drawHolder = document.getElementById("standard-draw-holder");
+  const projWin = document.getElementById("projector-win-holder");
+  const projDraw = document.getElementById("projector-draw-holder");
 
-// Universal QR Code renderer (works with window.qrcode or SVG fallback)
+  try {
+    const winRes = await fetch(`${API_BASE}/admin/qr-asset?type=win&format=svg`, {
+      credentials: "same-origin",
+      headers: adminToken.get() ? { "x-admin-token": adminToken.get() } : {},
+    });
+    if (winRes.ok) {
+      const svgText = await winRes.text();
+      if (winHolder) winHolder.innerHTML = svgText;
+      if (projWin) projWin.innerHTML = svgText;
+
+      const blob = new Blob([svgText], { type: "image/svg+xml" });
+      if (adminWinQrBlobUrl) URL.revokeObjectURL(adminWinQrBlobUrl);
+      adminWinQrBlobUrl = URL.createObjectURL(blob);
+    }
+  } catch (e) {
+    console.warn("Could not load win QR asset:", e);
+  }
+
+  try {
+    const drawRes = await fetch(`${API_BASE}/admin/qr-asset?type=draw&format=svg`, {
+      credentials: "same-origin",
+      headers: adminToken.get() ? { "x-admin-token": adminToken.get() } : {},
+    });
+    if (drawRes.ok) {
+      const svgText = await drawRes.text();
+      if (drawHolder) drawHolder.innerHTML = svgText;
+      if (projDraw) projDraw.innerHTML = svgText;
+
+      const blob = new Blob([svgText], { type: "image/svg+xml" });
+      if (adminDrawQrBlobUrl) URL.revokeObjectURL(adminDrawQrBlobUrl);
+      adminDrawQrBlobUrl = URL.createObjectURL(blob);
+    }
+  } catch (e) {
+    console.warn("Could not load draw QR asset:", e);
+  }
+}
+
+function clearAdminQRDisplays() {
+  if (adminWinQrBlobUrl) {
+    URL.revokeObjectURL(adminWinQrBlobUrl);
+    adminWinQrBlobUrl = null;
+  }
+  if (adminDrawQrBlobUrl) {
+    URL.revokeObjectURL(adminDrawQrBlobUrl);
+    adminDrawQrBlobUrl = null;
+  }
+  const winHolder = document.getElementById("standard-win-holder");
+  const drawHolder = document.getElementById("standard-draw-holder");
+  const projWin = document.getElementById("projector-win-holder");
+  const projDraw = document.getElementById("projector-draw-holder");
+  if (winHolder) winHolder.innerHTML = `<span class="qr-loading-placeholder" style="color: #666; font-size: 12px; font-weight: 600;">🔒 Official Arbiter QR</span>`;
+  if (drawHolder) drawHolder.innerHTML = `<span class="qr-loading-placeholder" style="color: #666; font-size: 12px; font-weight: 600;">🔒 Official Arbiter QR</span>`;
+  if (projWin) projWin.innerHTML = `<span style="color: #666; font-size: 12px; font-weight: 600;">🔒 Protected QR</span>`;
+  if (projDraw) projDraw.innerHTML = `<span style="color: #666; font-size: 12px; font-weight: 600;">🔒 Protected QR</span>`;
+}
+
+// Universal QR Code renderer (works with window.qrcode)
 function renderQRToElement(el, text, size = 190) {
   if (typeof el === "string") el = document.getElementById(el);
   if (!el || !text) return;
@@ -1192,15 +1287,6 @@ function renderQRToElement(el, text, size = 190) {
       console.warn("QR SVG render error:", e);
     }
   }
-  // Static SVG fallback
-  if (text === STD_WIN_CODE) {
-    el.innerHTML = `<img src="./win_qr.svg" alt="Winner QR (+2 pts)" style="width:${size}px; height:${size}px; display:block; margin:0 auto;"/>`;
-    return;
-  }
-  if (text === STD_DRAW_CODE) {
-    el.innerHTML = `<img src="./draw_qr.svg" alt="Draw QR (+1 pt)" style="width:${size}px; height:${size}px; display:block; margin:0 auto;"/>`;
-    return;
-  }
 }
 
 // Global window.QRCode constructor compatibility
@@ -1211,71 +1297,30 @@ window.QRCode = function (holder, options) {
 };
 window.QRCode.CorrectLevel = { L: "L", M: "M", Q: "Q", H: "H" };
 
-function renderStandardQRs() {
-  const winHolder = document.getElementById("standard-win-holder");
-  const drawHolder = document.getElementById("standard-draw-holder");
-  const projWin = document.getElementById("projector-win-holder");
-  const projDraw = document.getElementById("projector-draw-holder");
-
-  if (winHolder && !winHolder.querySelector("img") && !winHolder.querySelector("svg")) {
-    renderQRToElement(winHolder, STD_WIN_CODE, 190);
-  }
-  if (drawHolder && !drawHolder.querySelector("img") && !drawHolder.querySelector("svg")) {
-    renderQRToElement(drawHolder, STD_DRAW_CODE, 190);
-  }
-  if (projWin && !projWin.querySelector("img") && !projWin.querySelector("svg")) {
-    renderQRToElement(projWin, STD_WIN_CODE, 220);
-  }
-  if (projDraw && !projDraw.querySelector("img") && !projDraw.querySelector("svg")) {
-    renderQRToElement(projDraw, STD_DRAW_CODE, 220);
-  }
-}
-
-function downloadQRFromHolder(holderId, filename) {
-  const holder = document.getElementById(holderId);
-  if (!holder) return;
-  const canvas = holder.querySelector("canvas");
-  const img = holder.querySelector("img");
-  let url = "";
-  if (canvas) {
-    url = canvas.toDataURL("image/png");
-  } else if (img && img.src) {
-    url = img.src;
-  }
-  if (!url) return;
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename || "chess_qr.png";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-
-// Copy and Download Event Listeners for Standard Station
-document.getElementById("btn-copy-std-win")?.addEventListener("click", () => {
-  navigator.clipboard?.writeText(STD_WIN_CODE);
-  const btn = document.getElementById("btn-copy-std-win");
-  if (btn) {
-    btn.textContent = "Copied!";
-    setTimeout(() => (btn.textContent = "Copy Code"), 2000);
-  }
-});
-
-document.getElementById("btn-copy-std-draw")?.addEventListener("click", () => {
-  navigator.clipboard?.writeText(STD_DRAW_CODE);
-  const btn = document.getElementById("btn-copy-std-draw");
-  if (btn) {
-    btn.textContent = "Copied!";
-    setTimeout(() => (btn.textContent = "Copy Code"), 2000);
-  }
-});
-
 document.getElementById("btn-download-std-win")?.addEventListener("click", () => {
-  downloadQRFromHolder("standard-win-holder", "chess_winner_qr_2pts.png");
+  if (adminWinQrBlobUrl) {
+    const a = document.createElement("a");
+    a.href = adminWinQrBlobUrl;
+    a.download = "chess_winner_qr_2pts.svg";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } else {
+    alert("Please log in as Admin to download the official QR code.");
+  }
 });
 
 document.getElementById("btn-download-std-draw")?.addEventListener("click", () => {
-  downloadQRFromHolder("standard-draw-holder", "chess_draw_qr_1pt.png");
+  if (adminDrawQrBlobUrl) {
+    const a = document.createElement("a");
+    a.href = adminDrawQrBlobUrl;
+    a.download = "chess_draw_qr_1pt.svg";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } else {
+    alert("Please log in as Admin to download the official QR code.");
+  }
 });
 
 // Fullscreen Projector Modal controls
@@ -1283,7 +1328,7 @@ const projModal = document.getElementById("tournament-projector-modal");
 document.getElementById("btn-project-qrs")?.addEventListener("click", () => {
   if (projModal) {
     projModal.hidden = false;
-    renderStandardQRs();
+    loadAdminStandardQRs();
   }
 });
 

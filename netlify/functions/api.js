@@ -14,7 +14,7 @@ const BCRYPT_ROUNDS = 12;
 
 // AES-256-GCM Encryption at Rest for sensitive data
 function getEncryptionKey() {
-  const rawKey = process.env.ENCRYPTION_KEY;
+  const rawKey = process.env.ENCRYPTION_KEY || process.env.DATA_ENCRYPTION_KEY || process.env.QR_SECRET;
   if (!rawKey) return null;
   // If hex string (64 chars), convert from hex; otherwise hash raw string to 32 bytes
   if (/^[0-9a-fA-F]{64}$/.test(rawKey)) {
@@ -145,9 +145,11 @@ const json = (status, body, event) => ({
     "Access-Control-Allow-Origin": event ? getCorsOrigin(event) : ALLOWED_ORIGINS[0],
     "Access-Control-Allow-Headers": "Content-Type, Authorization, x-admin-token",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Credentials": "true",
     "Vary": "Origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
     "Referrer-Policy": "strict-origin-when-cross-origin",
   },
   body: JSON.stringify(body),
@@ -215,8 +217,26 @@ const DEFAULT_CONDITIONS = `### Official Six-Clubs Championship Regulations
 async function listAll(prefix) {
   const s = store();
   const { blobs } = await s.list({ prefix });
-  const items = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })));
-  return items.filter(Boolean);
+  const rawItems = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })));
+  return rawItems
+    .filter(Boolean)
+    .map((item) => {
+      if (item && item.encrypted && item.data) {
+        const decrypted = decryptData(item.data);
+        if (decrypted) {
+          try {
+            return JSON.parse(decrypted);
+          } catch {
+            return item;
+          }
+        }
+      }
+      if (item && item.isEncrypted && typeof item.payload === "string") {
+        const decrypted = decryptData(item.payload);
+        if (decrypted) item.payload = decrypted;
+      }
+      return item;
+    });
 }
 
 // Ensure the 6 clubs and initial tournament settings exist in database
@@ -301,15 +321,58 @@ async function currentUser(event) {
   return session;
 }
 
-function isAdmin(event) {
-  const token = (event.headers["x-admin-token"] || "").trim();
-  if (!token) return false;
-  const configured = (process.env.ADMIN_TOKEN || "").trim();
-  if (!configured) {
-    console.error("SECURITY: ADMIN_TOKEN environment variable is not set. Admin access denied.");
-    return false;
+function parseCookies(event) {
+  const cookieHeader = (event.headers && (event.headers.cookie || event.headers.Cookie)) || "";
+  const list = {};
+  if (!cookieHeader) return list;
+  cookieHeader.split(";").forEach((cookie) => {
+    let [name, ...rest] = cookie.split("=");
+    name = name ? name.trim() : "";
+    if (!name) return;
+    const value = rest.join("=").trim();
+    list[name] = decodeURIComponent(value);
+  });
+  return list;
+}
+
+async function isAdmin(event) {
+  // 1. Check HttpOnly admin_session cookie
+  const cookies = parseCookies(event);
+  const sessionToken = cookies["admin_session"];
+  if (sessionToken) {
+    const s = store();
+    const session = await s.get(`admin_sessions/${sessionToken}`, { type: "json" });
+    if (session) {
+      if (session.expiresAt && Date.now() > session.expiresAt) {
+        try {
+          if (typeof s.delete === "function") {
+            await s.delete(`admin_sessions/${sessionToken}`);
+          } else {
+            await s.setJSON(`admin_sessions/${sessionToken}`, null);
+          }
+        } catch {}
+      } else {
+        return true;
+      }
+    }
   }
-  return safeEqual(token.toLowerCase(), configured.toLowerCase());
+
+  // 2. Check x-admin-token or Authorization header (backward-compatible fallback)
+  const token = (event.headers["x-admin-token"] || "").trim();
+  if (token) {
+    const hash = (process.env.ADMIN_PASSWORD_HASH || "").trim();
+    if (hash) {
+      try {
+        if (bcrypt.compareSync(token, hash)) return true;
+      } catch (e) {}
+    }
+    const configured = (process.env.ADMIN_TOKEN || "").trim();
+    if (configured && safeEqual(token.toLowerCase(), configured.toLowerCase())) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 async function createSession(username, clubData = {}) {
@@ -395,6 +458,7 @@ exports.handler = async (event) => {
         "Access-Control-Allow-Origin": getCorsOrigin(event),
         "Access-Control-Allow-Headers": "Content-Type, Authorization, x-admin-token",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+        "Access-Control-Allow-Credentials": "true",
         "Vary": "Origin",
       },
       body: "",
@@ -1001,16 +1065,141 @@ exports.handler = async (event) => {
     // ========================================================
     if (route.startsWith("admin")) {
       const clientIp = getClientIp(event);
+
+      // POST /api/admin/login -> Authenticate admin, issue HttpOnly Strict cookie with rate limiting
+      if (method === "POST" && route === "admin/login") {
+        const adminLoginRate = checkRateLimit(clientIp, "admin_login");
+        if (!adminLoginRate.allowed) {
+          return json(429, { error: `Too many failed admin login attempts. Locked for ${adminLoginRate.retryAfter} seconds.` }, event);
+        }
+
+        const password = String(body.password || body.token || "").trim();
+        const hash = (process.env.ADMIN_PASSWORD_HASH || "").trim();
+        const configured = (process.env.ADMIN_TOKEN || "").trim();
+
+        let isValid = false;
+        if (hash) {
+          try {
+            isValid = await bcrypt.compare(password, hash);
+          } catch (e) {
+            isValid = false;
+          }
+        } else if (configured) {
+          isValid = safeEqual(password.toLowerCase(), configured.toLowerCase());
+        }
+
+        if (!isValid) {
+          recordFailedAttempt(clientIp, "admin_login");
+          return json(401, { error: "Invalid admin password." }, event);
+        }
+
+        resetFailedAttempts(clientIp, "admin_login");
+
+        // Create secure session token
+        const adminSessionToken = crypto.randomBytes(32).toString("hex");
+        const expiresAt = Date.now() + 2 * 60 * 60 * 1000; // 2 hours
+        await s.setJSON(`admin_sessions/${adminSessionToken}`, {
+          role: "admin",
+          createdAt: Date.now(),
+          expiresAt,
+        });
+
+        const res = json(200, { ok: true, admin: true, message: "Admin authenticated successfully." }, event);
+        res.headers["Set-Cookie"] = `admin_session=${adminSessionToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=7200`;
+        return res;
+      }
+
+      // POST /api/admin/logout -> Invalidate admin session & clear cookie
+      if (method === "POST" && route === "admin/logout") {
+        const cookies = parseCookies(event);
+        const sessionToken = cookies["admin_session"];
+        if (sessionToken) {
+          try {
+            if (typeof s.delete === "function") {
+              await s.delete(`admin_sessions/${sessionToken}`);
+            } else {
+              await s.setJSON(`admin_sessions/${sessionToken}`, null);
+            }
+          } catch {}
+        }
+        const res = json(200, { ok: true, message: "Admin logged out successfully." }, event);
+        res.headers["Set-Cookie"] = `admin_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+        return res;
+      }
+
+      // Check admin rate limit for protected admin endpoints
       const adminRate = checkRateLimit(clientIp, "admin");
       if (!adminRate.allowed) {
         return json(429, { error: `Too many failed admin authentication attempts. Locked for ${adminRate.retryAfter} seconds.` }, event);
       }
 
-      if (!isAdmin(event)) {
+      if (!(await isAdmin(event))) {
         recordFailedAttempt(clientIp, "admin");
-        return json(401, { error: "Unauthorized: Invalid Arbiter/Admin token." }, event);
+        return json(401, { error: "Unauthorized: Invalid Arbiter/Admin token or session." }, event);
       }
       resetFailedAttempts(clientIp, "admin");
+
+      // GET /api/admin/check -> Verify admin session status
+      if (method === "GET" && route === "admin/check") {
+        return json(200, { ok: true, admin: true }, event);
+      }
+
+      // GET /api/admin/qr-asset -> Securely stream QR code images to authenticated admin only
+      if (method === "GET" && route === "admin/qr-asset") {
+        const type = (event.queryStringParameters?.type || "win").toLowerCase() === "draw" ? "draw" : "win";
+        const format = (event.queryStringParameters?.format || "svg").toLowerCase() === "gif" ? "gif" : "svg";
+        const filename = `${type}_qr.${format}`;
+
+        const possiblePaths = [
+          path.join(__dirname, "..", "..", "server-assets", filename),
+          path.join(process.cwd(), "server-assets", filename),
+          path.join(__dirname, "server-assets", filename),
+          path.join(__dirname, filename),
+        ];
+
+        const filePath = possiblePaths.find((p) => fs.existsSync(p));
+        if (!filePath) {
+          return json(404, { error: `Asset ${filename} not found on server.` }, event);
+        }
+
+        try {
+          const contentType = format === "svg" ? "image/svg+xml" : "image/gif";
+          if (format === "svg") {
+            const svgContent = fs.readFileSync(filePath, "utf8");
+            return {
+              statusCode: 200,
+              headers: {
+                "Content-Type": contentType,
+                "Cache-Control": "private, no-store, no-cache, must-revalidate",
+                "Access-Control-Allow-Origin": getCorsOrigin(event),
+                "Access-Control-Allow-Credentials": "true",
+                "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+                "X-Content-Type-Options": "nosniff",
+              },
+              body: svgContent,
+              isBase64Encoded: false,
+            };
+          } else {
+            const buffer = fs.readFileSync(filePath);
+            return {
+              statusCode: 200,
+              headers: {
+                "Content-Type": contentType,
+                "Cache-Control": "private, no-store, no-cache, must-revalidate",
+                "Access-Control-Allow-Origin": getCorsOrigin(event),
+                "Access-Control-Allow-Credentials": "true",
+                "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+                "X-Content-Type-Options": "nosniff",
+              },
+              body: buffer.toString("base64"),
+              isBase64Encoded: true,
+            };
+          }
+        } catch (err) {
+          console.error("Error reading QR asset:", err);
+          return json(500, { error: "Failed to read QR asset." }, event);
+        }
+      }
 
       // POST /api/admin/generate-qr -> Arbiter generates a new match QR code
       if (method === "POST" && route === "admin/generate-qr") {
@@ -1043,7 +1232,8 @@ exports.handler = async (event) => {
           round,
           board,
           referenceCode: matchId,
-          payload: qrPayload,
+          payload: getEncryptionKey() ? encryptData(qrPayload) : qrPayload,
+          isEncrypted: !!getEncryptionKey(),
           maxScans: outcome === "draw" ? 2 : 1,
           claimedCount: 0,
           claimedBy: [],
@@ -1055,7 +1245,7 @@ exports.handler = async (event) => {
 
         return json(201, {
           ok: true,
-          challenge,
+          challenge: { ...challenge, payload: qrPayload },
           qrPayload,
           message: `Generated QR code for ${title} (+${points} pts)`,
         });
