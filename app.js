@@ -1291,8 +1291,20 @@ document.getElementById("close-projector-modal")?.addEventListener("click", () =
   if (projModal) projModal.hidden = true;
 });
 
+// Toggle visibility of the QR Station Card in Admin Area
+const qrStationCard = document.getElementById("admin-qr-station-card");
+const toggleQrBtn = document.getElementById("btn-toggle-qr-station");
+toggleQrBtn?.addEventListener("click", () => {
+  if (!qrStationCard) return;
+  const isHidden = qrStationCard.hidden;
+  qrStationCard.hidden = !isHidden;
+  toggleQrBtn.textContent = isHidden ? "Hide QR Station" : "Show QR Station";
+  if (isHidden) {
+    renderStandardQRs();
+  }
+});
+
 async function loadAdmin() {
-  renderStandardQRs();
   await Promise.all([loadAdminChallenges(), loadAdminWins(), loadAdminClubs()]);
 }
 
