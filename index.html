@@ -21,7 +21,7 @@
 <body>
   <header class="hero compact-hero">
     <div class="topbar">
-      <!-- 3-Dots Menu for Admin (absolute positioned at top right) -->
+
       <div class="menu-wrap">
         <button type="button" id="kebab-btn" class="kebab" aria-label="More options" aria-expanded="false" title="Menu">
           <span></span>
@@ -40,7 +40,7 @@
       </div>
     </div>
 
-    <!-- Centered brand title with collaboration logos -->
+
     <div class="brand-center">
       <div class="brand-collab-logos">
         <img class="logo main-logo" src="logo.png" alt="Club logo" width="70" height="70">
@@ -52,7 +52,7 @@
       </h1>
     </div>
 
-    <!-- Main Navigation Tabs (Admin is in 3-point menu) -->
+
     <nav class="tabs" id="main-nav" aria-label="Sections">
       <button type="button" class="tab active" data-tab="conditions">Conditions</button>
       <button type="button" class="tab" data-tab="scan">Scan Code</button>
@@ -62,20 +62,20 @@
   </header>
 
   <main>
-    <!-- ================= 1. VISITOR / CLUB LOGIN ================= -->
+
     <section id="visitor" class="panel">
-      <!-- Logged out: Glassmorphism Auth Card -->
+
       <div id="auth" class="card glass-auth-card">
         <span class="side-light-circle left" aria-hidden="true"></span>
         <span class="side-light-circle right" aria-hidden="true"></span>
 
-        <!-- Auth Mode Switcher (Create Club Account vs Sign In) -->
+
         <div class="auth-mode-switch">
           <button type="button" id="tab-btn-signup" class="auth-mode-btn active">Create Club Account</button>
           <button type="button" id="tab-btn-signin" class="auth-mode-btn">Sign In</button>
         </div>
 
-        <!-- LOGIN VIEW -->
+
         <div id="login-view" hidden>
           <div class="auth-header">
             <h2 class="auth-title">Club Sign In</h2>
@@ -122,7 +122,7 @@
           </form>
         </div>
 
-        <!-- REGISTER VIEW (Default) -->
+
         <div id="register-view">
           <div class="auth-header">
             <h2 class="auth-title">Create Club Account</h2>
@@ -177,7 +177,7 @@
         <p id="auth-msg" class="msg" role="alert"></p>
       </div>
 
-      <!-- Logged in Club Dashboard -->
+
       <div id="club-dashboard-area" class="card glass-auth-card" hidden>
         <span class="side-light-circle left" aria-hidden="true"></span>
         <span class="side-light-circle right" aria-hidden="true"></span>
@@ -191,7 +191,7 @@
           <button type="button" id="logout" class="chip">Log out</button>
         </div>
 
-        <!-- Club Summary Counters -->
+
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 18px 0;">
           <div style="background: rgba(248, 250, 249, 0.04); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center;">
             <div style="font-size: 11px; color: var(--muted); text-transform: uppercase;">Rank</div>
@@ -223,7 +223,7 @@
           <button type="button" class="chip" onclick="activateTab('leaderboard')">Leaderboard</button>
         </div>
 
-        <!-- Recent Matches Scanned -->
+
         <div style="margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px;">
           <h3 style="font-size: 14px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px;">Your Club's Recorded Matches</h3>
           <div id="club-scans-log">
@@ -233,14 +233,14 @@
       </div>
     </section>
 
-    <!-- ================= 2. CONDITIONS SECTION ================= -->
+
     <section id="conditions" class="panel active">
-      <!-- SCRIPT 2: COMPETITION FORMAT, VARIANTS & SCORING -->
+
       <div class="card glass-auth-card">
         <span class="side-light-circle left" aria-hidden="true"></span>
         <span class="side-light-circle right" aria-hidden="true"></span>
 
-        <!-- Language Switcher in the corner (English or Arabic) -->
+
         <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
           <div style="display: inline-flex; background: rgba(248, 250, 249, 0.05); padding: 3px; border-radius: 99px; border: 1px solid var(--line); gap: 4px;">
             <button type="button" id="lang-btn-en" class="chip active" onclick="switchConditionsLang('en')" style="padding: 4px 14px; font-size: 12px; font-weight: 700; border: none; border-radius: 99px;">English</button>
@@ -248,14 +248,14 @@
           </div>
         </div>
 
-        <!-- ENGLISH CONDITIONS CONTENT -->
+
         <div id="conditions-content-en">
           <div class="auth-header">
             <h2 class="auth-title">The 5-Variant Chess Gauntlet</h2>
             <p class="auth-subtitle">Welcome to the Inter-Club Chess Championship! Instead of standard slow chess, 6 clubs (T1–T6) compete simultaneously across <strong>5 fast-paced rounds</strong>, facing every other club once—and playing a <strong>different chess variant in every single round</strong>.</p>
           </div>
 
-          <!-- Simple Points Matrix (Win / Draw / Loss) -->
+
           <div class="points-matrix-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px;">
             <div style="background: rgba(121, 174, 68, 0.08); border: 1px solid rgba(121, 174, 68, 0.35); border-radius: 14px; padding: 14px 10px; text-align: center;">
               <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;">Win</div>
@@ -273,7 +273,7 @@
             </div>
           </div>
 
-          <!-- Format & Structure Overview -->
+
           <div style="background: rgba(248, 250, 249, 0.03); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 20px;">
             <h3 style="font-size: 16px; font-weight: 700; color: var(--snow); margin-bottom: 8px;">Tournament Format &amp; Structure</h3>
             <ul style="padding-left: 20px; font-size: 14px; color: var(--muted); line-height: 1.7; margin: 0;">
@@ -284,37 +284,37 @@
             </ul>
           </div>
 
-          <!-- The 5 Variants (Round by Round) -->
+
           <h3 style="font-size: 18px; font-weight: 800; color: var(--snow); margin: 0 0 14px;">The 5 Variants (Round by Round)</h3>
           <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px;">
-            <!-- Round 1 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-left: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">Round 1 — Classic (10 min)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 0;">Standard chess rules at 10 minutes per player. Checkmate or run your opponent out of time to win.</p>
             </div>
 
-            <!-- Round 2 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-left: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">Round 2 — Duck Chess</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">Played with a physical "Duck" token on the board. On every turn, you make a normal chess move <strong>and then</strong> place the Duck on any empty square. Neither player can move through or land on the Duck.</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>Win Condition:</strong> There is no check or checkmate—you win by <strong>capturing the opponent's King</strong>. <em>(Special Rule: If you are stalemated with zero legal moves, you win).</em></div>
             </div>
 
-            <!-- Round 3 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-left: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">Round 3 — Giveaway Chess (Anti-Chess)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">Everything is reversed: your goal is to <strong>lose all of your pieces</strong> (or get stalemated).</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>Win Condition:</strong> <strong>Capturing is mandatory.</strong> If you can capture an opponent's piece, you must do so. Kings have no special value and can be captured just like any other piece.</div>
             </div>
 
-            <!-- Round 4 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-left: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">Round 4 — 3-Check Chess</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">Played on physical boards with 3 check tokens per player. Standard chess rules apply, except there is a second way to win: be the <strong>first player to put your opponent's King in check 3 times</strong> (regular checkmate also wins).</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>Win Condition:</strong> Players must announce <strong>"Check"</strong> out loud to claim each check token from the referee. Delivering a false "Check" call results in a <strong>+1 minute</strong> time penalty for the opponent.</div>
             </div>
 
-            <!-- Round 5 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-left: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">Round 5 — Physical Relay Chess (The Finale)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">Standard chess rules with a physical twist: whenever you put your opponent in <strong>Check</strong>, the checked player <strong>cannot touch any chess piece</strong> until they sprint to their designated bell some meters away, ring it audibly so the referee hears it, and return to the board.</p>
@@ -322,9 +322,9 @@
             </div>
           </div>
 
-          <!-- Official Matchup Schedule Table -->
+
           <h3 style="font-size: 18px; font-weight: 800; color: var(--snow); margin: 0 0 14px;">Official Matchup Schedule</h3>
-          
+
           <div class="table-responsive">
             <table class="conditions-table">
               <thead>
@@ -376,7 +376,7 @@
             </table>
           </div>
 
-          <!-- COLLAPSIBLE GENERAL TOURNAMENT RULES & CONDUCT -->
+
           <details class="rules-accordion" open style="background: rgba(248, 250, 249, 0.03); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 20px;">
             <summary style="font-size: 16px; font-weight: 800; color: var(--snow); cursor: pointer; padding-bottom: 6px;">
               General Tournament Rules &amp; Conduct (Click to expand/collapse)
@@ -395,7 +395,7 @@
             </div>
           </details>
 
-          <!-- Activity Responsible QR Protocol -->
+
           <div style="background: rgba(121, 174, 68, 0.08); border: 1px solid rgba(121, 174, 68, 0.3); border-radius: 16px; padding: 16px;">
             <h4 style="font-size: 15px; font-weight: 800; color: var(--green); margin: 0 0 6px;">Activity Responsible &amp; QR Scan Protocol</h4>
             <p style="font-size: 13px; color: var(--muted); margin: 0; line-height: 1.6;">
@@ -404,14 +404,14 @@
           </div>
         </div>
 
-        <!-- ARABIC CONDITIONS CONTENT (الترجمة العربية الكاملة) -->
+
         <div id="conditions-content-ar" dir="rtl" class="arabic-conditions" hidden>
           <div class="auth-header" style="text-align: right;">
             <h2 class="auth-title">تحدي الشطرنج بالمتغيرات الخمسة</h2>
             <p class="auth-subtitle">مرحباً بكم في بطولة الشطرنج المشتركة بين الأندية! بدلاً من الشطرنج الكلاسيكي البطيء، تتنافس 6 أندية (من الفريق 1 إلى الفريق 6) في وقت واحد عبر <strong>5 جولات سريعة وحماسية</strong>، يواجه فيها كل نادٍ جميع الأندية الأخرى—مع لعب <strong>متغير شطرنج مختلف في كل جولة</strong>.</p>
           </div>
 
-          <!-- Simple Points Matrix (Win / Draw / Loss) in Arabic -->
+
           <div class="points-matrix-grid arabic-points-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px;">
             <div style="background: rgba(121, 174, 68, 0.08); border: 1px solid rgba(121, 174, 68, 0.35); border-radius: 14px; padding: 12px 6px; text-align: center;">
               <div style="font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em;">فوز</div>
@@ -429,7 +429,7 @@
             </div>
           </div>
 
-          <!-- Format & Structure Overview in Arabic -->
+
           <div style="background: rgba(248, 250, 249, 0.03); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 20px;">
             <h3 style="font-size: 16px; font-weight: 700; color: var(--snow); margin-bottom: 8px;">نظام وبنية البطولة</h3>
             <ul style="padding-right: 20px; padding-left: 0; font-size: 14px; color: var(--muted); line-height: 1.8; margin: 0;">
@@ -440,37 +440,37 @@
             </ul>
           </div>
 
-          <!-- The 5 Variants (Round by Round) in Arabic -->
+
           <h3 style="font-size: 18px; font-weight: 800; color: var(--snow); margin: 0 0 14px;">المتغيرات الخمسة (جولة بجولة)</h3>
           <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px;">
-            <!-- Round 1 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-right: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">الجولة 1 — الشطرنج الكلاسيكي (10 دقائق)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 0;">قواعد الشطرنج الرسمية القياسية بتوقيت سريع (10 دقائق لكل لاعب). الفوز عبر كش مات أو إسقاط وقت الخصم.</p>
             </div>
 
-            <!-- Round 2 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-right: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">الجولة 2 — شطرنج البطة</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">تُلعب بمجسم "بطة" على الرقعة. في كل دور، تقوم بنقلة شطرنج عادية <strong>ثم</strong> تضع البطة على أي مربع فارغ. لا يجوز لأي لاعب القفز فوق البطة أو الوقوف على مربعها.</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>شرط الفوز:</strong> لا يوجد كش أو كش مات — الفوز يتحقق حصراً عبر <strong>أسر ملك الخصم</strong>. <em>(قاعدة خاصة: في حال انعدام أي نقلة قانونية لديك ووقوع البات، تُعتبر فائزاً).</em></div>
             </div>
 
-            <!-- Round 3 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-right: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">الجولة 3 — شطرنج التضحية (الشطرنج المعكوس)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">كل القواعد معكوسة: هدفك الأساسي هو <strong>خسارة جميع قطعك</strong> والتخلص منها (أو الوصول للبات).</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>شرط الفوز:</strong> <strong>الأسر إجباري تماماً.</strong> إذا كان بإمكانك أكل أي قطعة للخصم، يجب عليك أكلها فوراً. الملوك ليس لها أي حصانة وتُؤسر كأي قطعة عادية.</div>
             </div>
 
-            <!-- Round 4 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-right: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">الجولة 4 — شطرنج الكشات الثلاث</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">تُلعب على الرقع مع 3 بطاقات كش لكل لاعب. قواعد الشطرنج القياسية تطبق مع طريقة فوز إضافية: أول من يُعطي <strong>كش لملك الخصم 3 مرات</strong> يفوز فوراً (كش مات العادي يفوز أيضاً).</p>
               <div style="font-size: 13px; color: var(--snow); font-weight: 600;"><strong>شرط الفوز:</strong> يجب على اللاعب إعلان <strong>"كش"</strong> بصوت مسموع لطلب بطاقة الكش من الحكم. الإعلان الخاطئ للكش يمنح الخصم عقوبة زمنية <strong>+1 دقيقة</strong> على ساعته.</div>
             </div>
 
-            <!-- Round 5 -->
+
             <div style="background: rgba(248, 250, 249, 0.04); border-right: 4px solid var(--green); border-radius: 12px; padding: 14px 18px;">
               <div style="font-weight: 800; font-size: 16px; color: var(--green);">الجولة 5 — شطرنج التتابع البدني (النهائي)</div>
               <p style="font-size: 13px; color: var(--muted); margin: 4px 0 6px;">قواعد الشطرنج الكلاسيكية مع تحدٍ بدني وسرعة: كلما وجهت <strong>كش</strong> لملك الخصم، <strong>يُمنع الخصم الواقع تحت الكش من لمس أي قطعة</strong> حتى يركض إلى الجرس المخصص له على بعد أمتار، ويدقه بصوت مسموع ليسمعه الحكم، ثم يعود إلى الرقعة.</p>
@@ -478,9 +478,9 @@
             </div>
           </div>
 
-          <!-- Official Matchup Schedule Table in Arabic -->
+
           <h3 style="font-size: 18px; font-weight: 800; color: var(--snow); margin: 0 0 14px;">جدول المباريات الرسمي</h3>
-          
+
           <div class="table-responsive arabic-table-wrap">
             <table class="conditions-table arabic-table">
               <thead>
@@ -532,7 +532,7 @@
             </table>
           </div>
 
-          <!-- COLLAPSIBLE GENERAL TOURNAMENT RULES & CONDUCT in Arabic -->
+
           <details class="rules-accordion" open style="background: rgba(248, 250, 249, 0.03); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 20px;">
             <summary style="font-size: 16px; font-weight: 800; color: var(--snow); cursor: pointer; padding-bottom: 6px;">
               القواعد العامة وسلوك البطولة (اضغط للفتح/الإغلاق)
@@ -551,7 +551,7 @@
             </div>
           </details>
 
-          <!-- Activity Responsible QR Protocol in Arabic -->
+
           <div style="background: rgba(121, 174, 68, 0.08); border: 1px solid rgba(121, 174, 68, 0.3); border-radius: 16px; padding: 16px;">
             <h4 style="font-size: 15px; font-weight: 800; color: var(--green); margin: 0 0 6px;">بروتوكول مسؤول النشاط ومسح الرمز</h4>
             <p style="font-size: 13px; color: var(--muted); margin: 0; line-height: 1.7;">
@@ -563,15 +563,15 @@
       </div>
     </section>
 
-    <!-- ================= 3. SCAN CODE SECTION ================= -->
+
     <section id="scan" class="panel">
-      <!-- Code Verification Feedback Card -->
+
       <div id="code-result" class="code-result-card" hidden aria-live="polite">
         <span class="side-light-circle left" aria-hidden="true"></span>
         <span class="side-light-circle right" aria-hidden="true"></span>
         <div class="result-light-beam" aria-hidden="true"></div>
 
-        <!-- VALID / SUCCESS VIEW -->
+
         <div id="result-success" class="result-state" hidden>
           <div class="result-icon success">
             <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -587,7 +587,7 @@
           </div>
         </div>
 
-        <!-- INVALID / ERROR VIEW -->
+
         <div id="result-error" class="result-state" hidden>
           <div class="result-icon error">
             <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -641,7 +641,7 @@
       </div>
     </section>
 
-    <!-- ================= 4. LEADERBOARD SECTION ================= -->
+
     <section id="leaderboard" class="panel">
       <div class="card ranking-card">
         <span class="side-light-circle left" aria-hidden="true"></span>
@@ -654,19 +654,19 @@
           <button type="button" id="refresh-leaderboard" class="pill-btn">Refresh</button>
         </div>
 
-        <!-- 3-Column Podium for Top 3 Clubs -->
+
         <div id="podium-area" class="ranking-podium"></div>
 
-        <!-- Ranks with progress bars and match records -->
+
         <div id="ranking-list" class="ranking-list"></div>
 
         <p id="leaderboard-msg" class="msg" role="status"></p>
       </div>
     </section>
 
-    <!-- ================= 5. ADMIN SECTION (REACHED VIA 3 POINTS) ================= -->
+
     <section id="admin" class="panel">
-      <!-- Admin Login Form -->
+
       <div id="admin-login" class="card glass-auth-card">
         <span class="side-light-circle left" aria-hidden="true"></span>
         <span class="side-light-circle right" aria-hidden="true"></span>
@@ -693,7 +693,7 @@
         <p id="admin-login-msg" class="msg" role="alert"></p>
       </div>
 
-      <!-- Admin Control Dashboard -->
+
       <div id="admin-area" hidden>
         <div class="row between">
           <p style="margin: 0; font-weight: 700; color: var(--green);">Arbiter Admin Mode Active</p>
@@ -721,11 +721,11 @@
           </div>
         </div>
 
-        <!-- Activity Responsible QR Station Card (Standard for all rounds) -->
+
         <div id="admin-qr-station-card" class="card glass-auth-card" style="border: 1.5px solid rgba(121, 174, 68, 0.35);" hidden>
           <span class="side-light-circle left" aria-hidden="true"></span>
           <span class="side-light-circle right" aria-hidden="true"></span>
-          
+
           <div class="row between" style="flex-wrap: wrap; gap: 12px; margin-bottom: 6px;">
             <div>
               <h2 style="margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -743,7 +743,7 @@
             </div>
           </div>
 
-          <!-- Quick Arbiter Guide Banner -->
+
           <div style="background: rgba(142, 191, 101, 0.08); border-left: 4px solid var(--green); border-radius: 12px; padding: 12px 16px; margin: 14px 0 20px; font-size: 12px; color: var(--snow); line-height: 1.6;">
             <strong>Arbiter Instructions:</strong> Present these two standard QR codes at the tournament venue for all 5 rounds. When any match ends:
             <ul style="margin: 4px 0 0; padding-left: 18px;">
@@ -753,46 +753,46 @@
             </ul>
           </div>
 
-          <!-- Dual Side-by-Side Permanent Standard QR Displays -->
+
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; margin-bottom: 16px;">
-            
-            <!-- 1. Winner QR Box -->
+
+
             <div style="background: #171A1F; border: 2px solid var(--green); border-radius: 20px; padding: 22px; text-align: center; box-shadow: 0 10px 30px -10px rgba(121, 174, 68, 0.35);">
               <span class="badge confirmed" style="font-size: 13px; font-weight: 800; padding: 6px 16px; letter-spacing: 0.5px;">
                 STANDARD WINNER (+2 POINTS)
               </span>
               <h3 style="margin: 12px 0 4px; font-size: 16px; color: var(--snow);">All Rounds (1–5) Victory Code</h3>
               <p style="font-size: 12px; color: var(--muted); margin: 0 0 14px;">Winning club scans to gain +2 points on the live leaderboard</p>
-              
+
               <div id="standard-win-holder" style="background: #ffffff; min-width: 190px; min-height: 190px; padding: 14px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.5);">
                 <span class="qr-loading-placeholder" style="color: #666; font-size: 12px; font-weight: 600;">🔒 Official Arbiter QR</span>
               </div>
-              
+
               <div style="margin-bottom: 12px;">
                 <code id="standard-win-code" style="font-size: 14px; font-weight: 800; color: var(--green); background: rgba(0,0,0,0.6); padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(121, 174, 68, 0.3); letter-spacing: 1px; display: inline-block;">Official Win QR</code>
               </div>
-              
+
               <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="chip" id="btn-download-std-win" style="font-size: 12px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 4px;">Download QR</button>
               </div>
             </div>
 
-            <!-- 2. Draw QR Box -->
+
             <div style="background: #171A1F; border: 2px solid #f59e0b; border-radius: 20px; padding: 22px; text-align: center; box-shadow: 0 10px 30px -10px rgba(245, 158, 11, 0.35);">
               <span class="badge pending" style="font-size: 13px; font-weight: 800; padding: 6px 16px; color: #f59e0b; border-color: #f59e0b; letter-spacing: 0.5px;">
                 STANDARD DRAW (+1 POINT EACH)
               </span>
               <h3 style="margin: 12px 0 4px; font-size: 16px; color: var(--snow);">All Rounds (1–5) Draw Code</h3>
               <p style="font-size: 12px; color: var(--muted); margin: 0 0 14px;">Both clubs scan when a game draws to gain +1 pt each</p>
-              
+
               <div id="standard-draw-holder" style="background: #ffffff; min-width: 190px; min-height: 190px; padding: 14px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.5);">
                 <span class="qr-loading-placeholder" style="color: #666; font-size: 12px; font-weight: 600;">🔒 Official Arbiter QR</span>
               </div>
-              
+
               <div style="margin-bottom: 12px;">
                 <code id="standard-draw-code" style="font-size: 14px; font-weight: 800; color: #f59e0b; background: rgba(0,0,0,0.6); padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.3); letter-spacing: 1px; display: inline-block;">Official Draw QR</code>
               </div>
-              
+
               <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="chip" id="btn-download-std-draw" style="font-size: 12px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 4px;">Download QR</button>
               </div>
@@ -800,7 +800,7 @@
 
           </div>
 
-          <!-- Advanced Collapsible: Custom Match QR Generator -->
+
           <details style="margin-top: 14px; background: rgba(248, 250, 249, 0.02); border: 1px solid var(--line); border-radius: 14px; padding: 14px;">
             <summary style="font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer;">
               Optional: Generate Custom Single-Match Codes (If needed)
@@ -839,7 +839,7 @@
                 </button>
               </div>
 
-              <!-- Dual Custom Live QR Presentation Display -->
+
               <div id="admin-dual-qr-card" style="margin-top: 16px; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line); border-radius: 20px; padding: 20px;" hidden>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; flex-wrap: wrap; gap: 8px;">
                   <h3 id="dual-match-header" style="margin: 0; font-size: 16px; color: var(--snow);">Custom Match QR Codes</h3>
@@ -863,7 +863,7 @@
                 </div>
               </div>
 
-              <!-- Single Custom Live QR Fallback Display -->
+
               <div id="admin-live-qr-card" style="margin-top: 16px; background: rgba(0, 0, 0, 0.4); border: 1.5px solid var(--green); border-radius: 16px; padding: 16px; text-align: center;" hidden>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                   <span id="live-qr-badge" class="badge confirmed">+2 Points Winner</span>
@@ -881,7 +881,7 @@
           <p id="challenge-msg" class="msg" role="status"></p>
         </div>
 
-        <!-- Submissions Log -->
+
         <div class="card">
           <div class="row between" style="flex-wrap: wrap; gap: 10px;">
             <h2>Match Scans &amp; Submissions Log</h2>
@@ -900,7 +900,7 @@
           <p id="win-msg" class="msg" role="status"></p>
         </div>
 
-        <!-- 6 Clubs Account Manager & Reset -->
+
         <div class="card glass-auth-card">
           <span class="side-light-circle left" aria-hidden="true"></span>
           <span class="side-light-circle right" aria-hidden="true"></span>
@@ -917,7 +917,7 @@
     </section>
   </main>
 
-  <!-- Fullscreen Projector Modal for Tournament QR Codes -->
+
   <div id="tournament-projector-modal" hidden style="position: fixed; inset: 0; background: rgba(10, 12, 16, 0.96); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(12px);">
     <div style="background: #171A1F; border: 2px solid var(--line); border-radius: 24px; max-width: 860px; width: 100%; padding: 28px; box-shadow: 0 25px 60px rgba(0,0,0,0.9); position: relative;">
       <button type="button" id="close-projector-modal" class="chip" style="position: absolute; top: 16px; right: 16px; font-size: 16px; padding: 4px 14px;">&times; Close</button>
@@ -947,7 +947,7 @@
     </div>
   </div>
 
-  <!-- Atmosphere particle canvas (original theme effect) -->
+
   <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
 </body>
 </html>
