@@ -1,20 +1,13 @@
-/* ==========================================================================
-   Eco Geeks Club Â· Forest Fire Awareness
-   Official 4-Color Theme:
-     - Dark Navy:  #171A1F
-     - Leaf Green: #79AE44
-     - Fire Red:   #DF3331
-     - Snow White: #F8FAF9
-   ========================================================================== */
+
 
 :root {
-  /* Core brand palette */
+
   --navy: #171A1F;
   --green: #79AE44;
   --red: #DF3331;
   --snow: #F8FAF9;
 
-  /* Theme tokens: Dark Navy (default) */
+
   --bg: #171A1F;
   --bg-secondary: #121519;
   --ink: #F8FAF9;
@@ -27,7 +20,7 @@
   color-scheme: dark;
 }
 
-/* Base resets & typography */
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -69,7 +62,7 @@ button, input, select, textarea {
   outline-offset: 2px;
 }
 
-/* Screen readers */
+
 .sr-only {
   position: absolute !important;
   width: 1px;
@@ -82,7 +75,7 @@ button, input, select, textarea {
   border: 0;
 }
 
-/* Atmosphere canvas — fixed behind everything, full viewport */
+
 #atmosphere-canvas {
   position: fixed;
   inset: 0;
@@ -90,12 +83,12 @@ button, input, select, textarea {
   height: 100%;
   pointer-events: none;
   z-index: 0;
-  /* GPU-accelerate the canvas layer */
+
   will-change: transform;
   transform: translateZ(0);
 }
 
-/* Header & Hero */
+
 header.hero {
   position: relative;
   z-index: 1;
@@ -120,7 +113,7 @@ header.hero {
   box-sizing: border-box;
 }
 
-/* 3-Dots Kebab Menu for Admin (floated to top-right) */
+
 .menu-wrap {
   position: absolute;
   right: 0;
@@ -130,7 +123,7 @@ header.hero {
   z-index: 10;
 }
 
-/* ── Centered Hero Brand ── */
+
 .brand-center {
   display: flex;
   flex-direction: column;
@@ -198,7 +191,7 @@ header.hero {
   text-align: center;
 }
 
-/* Left-to-right gradient text effect for ECO-AWARE: White to Green */
+
 .brand-gradient-text {
   font-family: 'Outfit', 'Space Grotesk', sans-serif;
   font-weight: 800;
@@ -287,7 +280,7 @@ header.hero {
   color: var(--green);
 }
 
-/* Tabs */
+
 .tabs {
   display: flex;
   width: 100%;
@@ -329,7 +322,7 @@ header.hero {
   color: var(--navy) !important;
   box-shadow: 0 2px 12px rgba(121, 174, 68, 0.35);
 }
-/* Layout */
+
 main {
   position: relative;
   z-index: 1;
@@ -354,7 +347,7 @@ main {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Cards */
+
 .card {
   background: var(--card);
   color: var(--ink);
@@ -381,7 +374,7 @@ main {
   gap: 12px;
 }
 
-/* Video / Scanner */
+
 .video-wrap {
   margin: 14px 0;
   text-align: center;
@@ -400,14 +393,14 @@ main {
   border: 2px solid var(--green);
 }
 
-/* Buttons */
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   background: var(--green);
-  color: #ffffff; /* White font color */
+  color: #ffffff;
   border: 0;
   padding: 10px 22px;
   border-radius: 99px;
@@ -443,7 +436,7 @@ main {
   font-size: 12px;
 }
 
-/* Open camera button: Softer degree green background with Dark Navy text & camera icon */
+
 #start-scan,
 .btn-green {
   background: #8EBF65 !important;
@@ -503,7 +496,7 @@ main {
   margin-bottom: 14px;
 }
 
-/* ================= GLASSMORPHISM AUTH CARD ================= */
+
 .glass-auth-card {
   background: rgba(25, 30, 38, 0.75) !important;
   backdrop-filter: blur(28px) !important;
@@ -531,8 +524,8 @@ main {
   z-index: 0;
 }
 
-/* Harmonized Glassmorphism Card (Same animation & box color across all sections) */
-/* My Club section: Remove only the top green effect; keep left green and right red side orbs */
+
+
 #visitor .glass-auth-card::before {
   display: none !important;
 }
@@ -542,7 +535,7 @@ main {
   display: block !important;
 }
 
-/* Conditions section: soften top green background glow so it is subtle and balanced */
+
 #conditions .glass-auth-card::before {
   background: radial-gradient(circle, rgba(121, 174, 68, 0.02) 0%, transparent 60%) !important;
   opacity: 0.35 !important;
@@ -554,7 +547,7 @@ main {
   filter: blur(80px) !important;
 }
 
-/* Scan code section: Only show the right red effect; hide top and left green effects */
+
 #scan .glass-auth-card::before,
 #scan .glass-auth-card .side-light-circle.left {
   display: none !important;
@@ -609,7 +602,7 @@ main {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7) !important;
 }
 
-/* Radiant Side Light Circles / Orbit Animation */
+
 .side-light-circle {
   position: absolute;
   width: 160px;
@@ -697,7 +690,7 @@ main {
   font-weight: 500;
 }
 
-/* Auth Mode Switcher (Sign In vs Sign Up) */
+
 .auth-mode-switch {
   display: flex;
   gap: 6px;
@@ -737,7 +730,7 @@ main {
   gap: 20px;
 }
 
-/* Input container with floating/integrated icons */
+
 .input-group {
   position: relative;
   display: flex;
@@ -927,7 +920,7 @@ summary:hover {
   color: var(--green);
 }
 
-/* Video / Scanner */
+
 .video-wrap {
   margin: 14px 0;
   text-align: center;
@@ -942,7 +935,7 @@ summary:hover {
   border: 2px solid var(--green);
 }
 
-/* Messages & Alerts */
+
 .msg {
   font-size: 13px;
   font-weight: 500;
@@ -965,7 +958,7 @@ summary:hover {
   font-size: 13px;
 }
 
-/* ================= CODE VERIFICATION RESULT CARD ================= */
+
 .code-result-card {
   position: relative;
   overflow: hidden;
@@ -995,7 +988,7 @@ summary:hover {
   box-shadow: 0 16px 44px rgba(223, 51, 49, 0.28), inset 0 1px 0 rgba(248, 250, 249, 0.15);
 }
 
-/* Light Translate Beam on Result Card */
+
 .result-light-beam {
   position: absolute;
   top: -60%;
@@ -1048,8 +1041,8 @@ summary:hover {
   }
 }
 
-/* Card Light Translate Sweeps */
-/* Rotating lights around the perimeter of the boxes */
+
+
 .card {
   position: relative;
 }
@@ -1089,7 +1082,7 @@ summary:hover {
 
 
 
-/* Content layout */
+
 .result-state {
   position: relative;
   z-index: 2;
@@ -1111,7 +1104,7 @@ summary:hover {
   }
 }
 
-/* Icons */
+
 .result-icon {
   width: 68px;
   height: 68px;
@@ -1142,7 +1135,7 @@ summary:hover {
   100% { transform: scale(1.04); }
 }
 
-/* Text info */
+
 .result-body {
   flex: 1;
   min-width: 0;
@@ -1228,7 +1221,7 @@ summary:hover {
   color: var(--snow);
 }
 
-/* ================= WEEKLY RANKING PODIUM & LEADERBOARD ================= */
+
 .ranking-card {
   position: relative;
   overflow: hidden;
@@ -1285,7 +1278,7 @@ summary:hover {
   border-color: var(--green);
 }
 
-/* 3-Column Podium */
+
 .ranking-podium {
   display: flex;
   align-items: flex-end;
@@ -1344,7 +1337,7 @@ summary:hover {
   animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* 1st Place (Center - Leaf Green) */
+
 .pillar-1 {
   height: 185px;
   background: var(--green);
@@ -1352,7 +1345,7 @@ summary:hover {
   box-shadow: 0 4px 20px rgba(121, 174, 68, 0.3);
 }
 
-/* 2nd Place (Left - Snow White) */
+
 .pillar-2 {
   height: 140px;
   background: var(--snow);
@@ -1360,7 +1353,7 @@ summary:hover {
   animation-delay: 0.1s;
 }
 
-/* 3rd Place (Right - Fire Red) */
+
 .pillar-3 {
   height: 105px;
   background: var(--red);
@@ -1374,7 +1367,7 @@ summary:hover {
   to { transform: scaleY(1); opacity: 1; }
 }
 
-/* Remaining rankings below podium */
+
 .ranking-list {
   display: flex;
   flex-direction: column;
@@ -1469,7 +1462,7 @@ summary:hover {
   transition: width 0.6s ease;
 }
 
-/* Admin view */
+
 .inline-form {
   display: flex;
   flex-direction: column;
@@ -1631,7 +1624,7 @@ summary:hover {
   border-color: var(--red);
 }
 
-/* Wins list */
+
 .win {
   display: flex;
   align-items: center;
@@ -1678,7 +1671,7 @@ summary:hover {
   }
 }
 
-/* Standard Tournament QR Code Station */
+
 #standard-win-holder,
 #standard-draw-holder,
 #projector-win-holder,
@@ -1704,7 +1697,7 @@ summary:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
-/* Conditions Matchup Table - Strict 1-Line Layout (No Scrolling) */
+
 .conditions-table {
   width: 100% !important;
   min-width: 0 !important;
@@ -1782,7 +1775,7 @@ summary:hover {
   display: none !important;
 }
 
-/* Points Matrix Grid (English & Arabic) */
+
 .points-matrix-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1792,11 +1785,9 @@ summary:hover {
   box-sizing: border-box;
 }
 
-/* ==========================================================================
-   MOBILE & PHONE OPTIMIZATIONS (Adaptive for iPhone, Android, Foldables)
-   ========================================================================== */
+
 @media (max-width: 600px) {
-  /* Global viewport lock against horizontal blowout */
+
   html, body {
     width: 100% !important;
     max-width: 100vw !important;
@@ -1806,7 +1797,7 @@ summary:hover {
     padding: 0 !important;
   }
 
-  /* Header & Topbar */
+
   header.hero {
     padding: max(12px, env(safe-area-inset-top)) 10px 14px !important;
     width: 100% !important;
@@ -1858,7 +1849,7 @@ summary:hover {
     font-size: clamp(22px, 6.8vw, 30px) !important;
   }
 
-  /* Responsive 4-Pill Navigation */
+
   .tabs {
     gap: 4px !important;
     padding: 3px !important;
@@ -1872,7 +1863,7 @@ summary:hover {
     letter-spacing: -0.01em !important;
   }
 
-  /* Main Container & Panels */
+
   main {
     padding: 14px 10px 48px !important;
     width: 100% !important;
@@ -1888,7 +1879,7 @@ summary:hover {
     box-sizing: border-box !important;
   }
 
-  /* Glassmorphism & General Cards */
+
   .glass-auth-card,
   .card,
   .ranking-card {
@@ -1901,7 +1892,7 @@ summary:hover {
     box-sizing: border-box !important;
   }
 
-  /* Confine Side Light Circles on Mobile */
+
   .side-light-circle.left {
     left: -20px !important;
     max-width: 40% !important;
@@ -1912,7 +1903,7 @@ summary:hover {
     max-width: 40% !important;
   }
 
-  /* Points Matrix (Win / Draw / Loss) */
+
   .points-matrix-grid {
     grid-template-columns: repeat(3, 1fr) !important;
     gap: 6px !important;
@@ -1937,7 +1928,7 @@ summary:hover {
     margin-top: 1px !important;
   }
 
-  /* Conditions Table: 1-Line Layout Fitted Cleanly */
+
   .conditions-table {
     font-size: clamp(8.8px, 2.25vw, 10.5px) !important;
     width: 100% !important;
@@ -1968,7 +1959,7 @@ summary:hover {
     display: none !important;
   }
 
-  /* Leaderboard Podium & Header */
+
   .ranking-header {
     display: flex !important;
     flex-direction: row !important;
@@ -2106,7 +2097,7 @@ summary:hover {
     flex: 0 0 auto !important;
   }
 
-  /* Scan Code Section */
+
   #scan .video-wrap video {
     max-height: 220px !important;
     border-radius: 14px !important;
@@ -2144,7 +2135,7 @@ summary:hover {
     gap: 12px !important;
   }
 
-  /* My Club & Auth Forms */
+
   .auth-mode-switch {
     padding: 3px !important;
     gap: 4px !important;
@@ -2168,7 +2159,7 @@ summary:hover {
     font-size: 13px !important;
   }
 
-  /* iOS Auto-Zoom Prevention */
+
   .input-group input,
   input, select, textarea {
     font-size: 16px !important;
@@ -2183,7 +2174,7 @@ summary:hover {
     border-radius: 12px !important;
   }
 
-  /* Admin Console on Mobile */
+
   #admin-area [style*="grid-template-columns: repeat(auto-fit, minmax(290px, 1fr))"],
   #admin-area [style*="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))"] {
     grid-template-columns: 1fr !important;
@@ -2219,7 +2210,7 @@ summary:hover {
     justify-content: flex-end !important;
   }
 
-  /* QR Station Projector Modal */
+
   #tournament-projector-modal {
     padding: 10px !important;
   }
@@ -2242,7 +2233,7 @@ summary:hover {
     height: 160px !important;
   }
 
-  /* Arabic Conditions Mobile Optimization */
+
   #conditions-content-ar {
     direction: rtl !important;
     text-align: right !important;

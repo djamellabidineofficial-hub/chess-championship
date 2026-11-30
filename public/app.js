@@ -5,7 +5,7 @@ const CLIENT_DB_KEY = "chess_championship_db_v3";
 
 const DEFAULT_LOCAL_CLUBS = [];
 
-// Client-side SHA-256 password hashing for static host fallback
+
 async function hashClientPassword(password, salt = "chess_salt_v3_") {
   try {
     const encoder = new TextEncoder();
@@ -13,7 +13,7 @@ async function hashClientPassword(password, salt = "chess_salt_v3_") {
     const hashBuffer = await crypto.subtle.digest("SHA-256", data);
     return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
   } catch {
-    // Basic fallback if subtle crypto unavailable
+
     let hash = 0;
     for (let i = 0; i < password.length; i++) {
       hash = ((hash << 5) - hash) + password.charCodeAt(i);
@@ -26,7 +26,7 @@ async function hashClientPassword(password, salt = "chess_salt_v3_") {
 const clientStore = {
   getDb() {
     try {
-      // Clear legacy storage keys from previous tests
+
       localStorage.removeItem("chess_championship_db_v2");
       localStorage.removeItem("chess_championship_db");
     } catch {}
@@ -55,7 +55,7 @@ const clientStore = {
     const db = this.getDb();
     const cleanPath = path.replace(/^\/?api\/?/, "").split("?")[0];
 
-    // 1. REGISTER
+
     if (cleanPath === "register" && method === "POST") {
       const rawName = (body.name || "").trim();
       const rawUser = (body.username || "").trim();
@@ -83,14 +83,14 @@ const clientStore = {
         }
       }
 
-      // Hash password using SHA-256 for local storage
+
       const salt = "s_" + Math.random().toString(36).slice(2, 10);
       let passHash = password;
       try {
-        // Asynchronous hash sync resolution
+
         const encoder = new TextEncoder();
         const data = encoder.encode(salt + password);
-        // Note: inside synchronous handle, use deterministic salted hash
+
         let h = 0x811c9dc5;
         for (let i = 0; i < data.length; i++) {
           h ^= data[i];
@@ -127,15 +127,15 @@ const clientStore = {
       };
     }
 
-    // 2. LOGIN
+
     if (cleanPath === "login" && method === "POST") {
       const rawUser = (body.username || "").trim();
       const pass = (body.password || "").trim();
       const username = rawUser.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_.-]/g, "");
 
-      const club = db.clubs.find(c => 
-        (c.username || "").toLowerCase() === username || 
-        (c.id || "").toLowerCase() === username || 
+      const club = db.clubs.find(c =>
+        (c.username || "").toLowerCase() === username ||
+        (c.id || "").toLowerCase() === username ||
         (c.username || "").toLowerCase() === rawUser.toLowerCase()
       );
 
@@ -143,7 +143,7 @@ const clientStore = {
         throw new Error("Invalid club username or password.");
       }
 
-      // Verify password against salted hash or legacy plaintext
+
       let match = false;
       if (club.passHash && club.salt) {
         const encoder = new TextEncoder();
@@ -157,7 +157,7 @@ const clientStore = {
         match = (club.passHash === expected);
       } else if (club.password) {
         match = (club.password === pass);
-        // Upgrade legacy plaintext password
+
         if (match) {
           const salt = "s_" + Math.random().toString(36).slice(2, 10);
           const encoder = new TextEncoder();
@@ -198,7 +198,7 @@ const clientStore = {
       };
     }
 
-    // 3. ME (Profile - Only CONFIRMED matches award points)
+
     if (cleanPath === "me") {
       const tok = session.token;
       const sess = tok ? db.sessions[tok] : null;
@@ -225,7 +225,7 @@ const clientStore = {
       };
     }
 
-    // 4. LEADERBOARD (Only CONFIRMED matches award points)
+
     if (cleanPath === "leaderboard") {
       const confirmedScans = (db.scans || []).filter(s => s.status === "confirmed");
       const rows = db.clubs.map(c => {
@@ -249,7 +249,7 @@ const clientStore = {
       };
     }
 
-    // 5. MY SCANS
+
     if (cleanPath === "my-scans") {
       const tok = session.token;
       const sess = tok ? db.sessions[tok] : null;
@@ -258,7 +258,7 @@ const clientStore = {
       return { scans: clubScans };
     }
 
-    // 6. SCAN (Always PENDING until Admin confirms!)
+
     if (cleanPath === "scan" && method === "POST") {
       const code = (body.code || "").trim();
       const tok = session.token;
@@ -288,7 +288,7 @@ const clientStore = {
         challenge: challengeTitle,
         outcome: isDraw ? "draw" : "win",
         points: pts,
-        status: "pending", // PENDING until confirmed by arbiter
+        status: "pending",
         createdAt: new Date().toISOString()
       };
 
@@ -306,12 +306,12 @@ const clientStore = {
       };
     }
 
-    // 7. CLUBS
+
     if (cleanPath === "clubs") {
       return { clubs: db.clubs };
     }
 
-    // 8. ADMIN ACTIONS
+
     if (cleanPath.startsWith("admin/")) {
       if (cleanPath === "admin/challenges") {
         return { challenges: [] };
@@ -364,7 +364,7 @@ const clientStore = {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
-// Enforce Dark Navy theme
+
 document.documentElement.setAttribute("data-theme", "navy");
 
 function escapeHtml(str) {
@@ -395,23 +395,16 @@ const session = {
   },
 };
 
-const adminToken = {
-  get() { try { return sessionStorage.getItem("chess_admin_token"); } catch { return null; } },
-  set(v) {
-    try {
-      if (v) {
-        sessionStorage.setItem("chess_admin_token", v);
-      } else {
-        sessionStorage.removeItem("chess_admin_token");
-      }
-      // Clean up any historical insecure persistent storage
-      localStorage.removeItem("chess_admin_token");
-    } catch {}
-  },
+const adminAuth = {
+  active: false,
 };
+try {
+  sessionStorage.removeItem("chess_admin_token");
+  localStorage.removeItem("chess_admin_token");
+} catch {}
 
 async function api(path, { method = "GET", body, headers = {} } = {}) {
-  // If explicitly hosted on static provider (GitHub Pages or local file), route directly to local store
+
   if (IS_STATIC_HOST) {
     return clientStore.handle(path, { method, body });
   }
@@ -419,9 +412,6 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
   const reqHeaders = { "Content-Type": "application/json", ...headers };
   if (session.token) {
     reqHeaders["Authorization"] = `Bearer ${session.token}`;
-  }
-  if (adminToken.get()) {
-    reqHeaders["x-admin-token"] = adminToken.get();
   }
 
   try {
@@ -436,7 +426,7 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
       return await res.json();
     }
 
-    // 404 or 405 means API route is not served on this host -> fall back to clientStore
+
     if (res.status === 404 || res.status === 405) {
       return clientStore.handle(path, { method, body });
     }
@@ -444,7 +434,7 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || "Something went wrong.");
   } catch (err) {
-    // Network failure or static host blocking POST -> fall back to clientStore
+
     if (err.name === "TypeError" || String(err.message).includes("fetch") || String(err.message).includes("NetworkError")) {
       return clientStore.handle(path, { method, body });
     }
@@ -459,9 +449,7 @@ function setMsg(el, text, ok = false) {
   el.style.display = text ? "block" : "none";
 }
 
-// ========================================================
-// 3-DOTS KEBAB MENU (ADMIN ACCESS)
-// ========================================================
+
 const kebabBtn = $("#kebab-btn");
 const kebabMenu = $("#kebab-menu");
 
@@ -485,16 +473,14 @@ $("#menu-admin-btn")?.addEventListener("click", () => {
   activateTab("admin");
 });
 
-// ========================================================
-// TABS & NAVIGATION
-// ========================================================
+
 function activateTab(tabId) {
-  // If navigating away from scanner, always close camera automatically
+
   if (tabId !== "scan") {
     stopScanner();
   }
 
-  // If attempting to scan while not logged in, direct to login
+
   if (tabId === "scan" && !session.token) {
     tabId = "visitor";
     setMsg(authMsg, "Please sign in to scan match QR codes.", false);
@@ -525,7 +511,7 @@ $$(".tab").forEach((btn) => {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 });
 
-// Conditions language switcher (English or Arabic in corner)
+
 function switchConditionsLang(lang) {
   const enBox = document.getElementById("conditions-content-en");
   const arBox = document.getElementById("conditions-content-ar");
@@ -550,7 +536,7 @@ window.switchConditionsLang = switchConditionsLang;
 document.getElementById("lang-btn-en")?.addEventListener("click", () => switchConditionsLang("en"));
 document.getElementById("lang-btn-ar")?.addEventListener("click", () => switchConditionsLang("ar"));
 
-// Password toggles
+
 $$(".toggle-pass").forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = $(`#${btn.dataset.target}`);
@@ -567,9 +553,7 @@ $$(".toggle-pass").forEach((btn) => {
   });
 });
 
-// ========================================================
-// 1. VISITOR / CLUB LOGIN & DASHBOARD
-// ========================================================
+
 const mainNav = $("#main-nav");
 const authBox = $("#auth");
 const clubDashBox = $("#club-dashboard-area");
@@ -601,7 +585,7 @@ tabBtnSignUp?.addEventListener("click", showSignUpMode);
 $("#go-to-register")?.addEventListener("click", showSignUpMode);
 $("#go-to-login")?.addEventListener("click", showSignInMode);
 
-// Slot auto-hint
+
 async function checkClubSession() {
   if (!session.token) {
     if (authBox) authBox.hidden = false;
@@ -644,7 +628,7 @@ async function renderClubDash(data) {
   $("#who").textContent = `@${uname}`;
   $("#club-dash-pts").textContent = user.points || 0;
 
-  // Standings rank
+
   try {
     const lb = await api("leaderboard");
     const rankInfo = lb.rows?.find((r) => r.username === uname || r.id === uname || r.id === user.id);
@@ -714,11 +698,11 @@ $("#login-form")?.addEventListener("submit", async (e) => {
     session.club = data.club || { id: username, username, name: data.username || username, slot: "", points: 0, wins: 0, draws: 0 };
     setMsg(authMsg, "");
 
-    // Reveal main tabs
+
     if (mainNav) mainNav.hidden = false;
     await renderClubDash(session.club);
 
-    // Stay on My Club section and show active dashboard with welcome message!
+
     activateTab("visitor");
     const dashMsg = $("#club-dash-msg");
     if (dashMsg) {
@@ -765,11 +749,11 @@ $("#register-form")?.addEventListener("submit", async (e) => {
     session.club = data.club || { id: username, username, name, slot, points: 0, wins: 0, draws: 0 };
     setMsg(authMsg, "");
 
-    // Reveal main tabs
+
     if (mainNav) mainNav.hidden = false;
     await renderClubDash(session.club);
 
-    // Stay on My Club section and display the newly created account dashboard!
+
     activateTab("visitor");
     const dashMsg = $("#club-dash-msg");
     if (dashMsg) {
@@ -798,9 +782,7 @@ $("#logout")?.addEventListener("click", async () => {
   setMsg(authMsg, "You have been logged out.", true);
 });
 
-// ========================================================
-// 2. SCANNER ENGINE
-// ========================================================
+
 const startScanBtn = $("#start-scan");
 const stopScanBtn = $("#stop-scan");
 const videoWrap = $(".video-wrap");
@@ -946,7 +928,7 @@ startScanBtn?.addEventListener("click", async () => {
           inversionAttempts: "dontInvert",
         });
         if (found && found.data) {
-          // Immediately close camera automatically after scanning QR code
+
           stopScanner();
           submitScanCode(found.data);
         }
@@ -977,7 +959,7 @@ manualSubmit?.addEventListener("click", () => {
 });
 
 async function submitScanCode(code) {
-  // Ensure camera is fully stopped and hardware released immediately
+
   stopScanner();
   setMsg(scanMsg, "Verifying match code with arbiter...", true);
   try {
@@ -998,9 +980,7 @@ $("#check-win")?.addEventListener("click", () => {
   activateTab("visitor");
 });
 
-// ========================================================
-// 3. LEADERBOARD & PODIUM
-// ========================================================
+
 async function loadLeaderboard() {
   const podiumEl = $("#podium-area");
   const listEl = $("#ranking-list");
@@ -1060,7 +1040,7 @@ async function loadLeaderboard() {
       }
     }
 
-    // Complete clubs ranking list (places 1 through N in sequential / tied competition order)
+
     if (listEl) {
       if (rows.length === 0) {
         listEl.innerHTML = `
@@ -1072,7 +1052,7 @@ async function loadLeaderboard() {
       } else {
         const maxPts = Math.max(1, ...rows.map(r => Number(r.points) || 0));
 
-        // Compute official competition ranking with tied ranks for equal score, wins, and draws
+
         let currentRank = 1;
         rows.forEach((r, idx) => {
           if (idx > 0) {
@@ -1121,9 +1101,7 @@ async function loadLeaderboard() {
 
 $("#refresh-leaderboard")?.addEventListener("click", loadLeaderboard);
 
-// ========================================================
-// 4. ADMIN & ARBITER SECTION (ACCESSED VIA 3-POINTS)
-// ========================================================
+
 const adminLoginBox = $("#admin-login");
 const adminAreaBox = $("#admin-area");
 const adminLoginMsg = $("#admin-login-msg");
@@ -1136,6 +1114,7 @@ async function checkAdminAuth() {
   try {
     const res = await api("admin/check");
     if (res && res.admin) {
+      adminAuth.active = true;
       if (adminLoginBox) adminLoginBox.hidden = true;
       if (adminAreaBox) adminAreaBox.hidden = false;
       loadAdmin();
@@ -1144,25 +1123,10 @@ async function checkAdminAuth() {
     }
   } catch {}
 
-  const token = adminToken.get();
-  if (!token) {
-    if (adminLoginBox) adminLoginBox.hidden = false;
-    if (adminAreaBox) adminAreaBox.hidden = true;
-    clearAdminQRDisplays();
-  } else {
-    try {
-      await api("admin/challenges");
-      if (adminLoginBox) adminLoginBox.hidden = true;
-      if (adminAreaBox) adminAreaBox.hidden = false;
-      loadAdmin();
-      loadAdminStandardQRs();
-    } catch {
-      adminToken.set(null);
-      if (adminLoginBox) adminLoginBox.hidden = false;
-      if (adminAreaBox) adminAreaBox.hidden = true;
-      clearAdminQRDisplays();
-    }
-  }
+  adminAuth.active = false;
+  if (adminLoginBox) adminLoginBox.hidden = false;
+  if (adminAreaBox) adminAreaBox.hidden = true;
+  clearAdminQRDisplays();
 }
 
 $("#admin-login-form")?.addEventListener("submit", async (e) => {
@@ -1177,12 +1141,10 @@ $("#admin-login-form")?.addEventListener("submit", async (e) => {
       method: "POST",
       body: { password },
     });
-    adminToken.set(password);
-    setMsg(adminLoginMsg, "");
     if (adminPass) adminPass.value = "";
+    setMsg(adminLoginMsg, "");
     checkAdminAuth();
   } catch (err) {
-    adminToken.set(null);
     setMsg(adminLoginMsg, err.message || "Invalid password. Enter the arbiter admin password.", false);
   }
 });
@@ -1191,7 +1153,7 @@ $("#admin-logout")?.addEventListener("click", async () => {
   try {
     await api("admin/logout", { method: "POST" });
   } catch {}
-  adminToken.set(null);
+  adminAuth.active = false;
   clearAdminQRDisplays();
   checkAdminAuth();
 });
@@ -1201,7 +1163,7 @@ $("#refresh-admin")?.addEventListener("click", () => {
   loadAdminStandardQRs();
 });
 
-// Securely load standard QR code assets via authenticated endpoint
+
 async function loadAdminStandardQRs() {
   const winHolder = document.getElementById("standard-win-holder");
   const drawHolder = document.getElementById("standard-draw-holder");
@@ -1211,7 +1173,6 @@ async function loadAdminStandardQRs() {
   try {
     const winRes = await fetch(`${API_BASE}/admin/qr-asset?type=win&format=svg`, {
       credentials: "same-origin",
-      headers: adminToken.get() ? { "x-admin-token": adminToken.get() } : {},
     });
     if (winRes.ok) {
       const svgText = await winRes.text();
@@ -1229,7 +1190,6 @@ async function loadAdminStandardQRs() {
   try {
     const drawRes = await fetch(`${API_BASE}/admin/qr-asset?type=draw&format=svg`, {
       credentials: "same-origin",
-      headers: adminToken.get() ? { "x-admin-token": adminToken.get() } : {},
     });
     if (drawRes.ok) {
       const svgText = await drawRes.text();
@@ -1264,7 +1224,7 @@ function clearAdminQRDisplays() {
   if (projDraw) projDraw.innerHTML = `<span style="color: #666; font-size: 12px; font-weight: 600;">🔒 Protected QR</span>`;
 }
 
-// Universal QR Code renderer (works with window.qrcode)
+
 function renderQRToElement(el, text, size = 190) {
   if (typeof el === "string") el = document.getElementById(el);
   if (!el || !text) return;
@@ -1289,7 +1249,7 @@ function renderQRToElement(el, text, size = 190) {
   }
 }
 
-// Global window.QRCode constructor compatibility
+
 window.QRCode = function (holder, options) {
   const text = typeof options === "string" ? options : options?.text || "";
   const size = options?.width || 190;
@@ -1323,7 +1283,7 @@ document.getElementById("btn-download-std-draw")?.addEventListener("click", () =
   }
 });
 
-// Fullscreen Projector Modal controls
+
 const projModal = document.getElementById("tournament-projector-modal");
 document.getElementById("btn-project-qrs")?.addEventListener("click", () => {
   if (projModal) {
@@ -1336,7 +1296,7 @@ document.getElementById("close-projector-modal")?.addEventListener("click", () =
   if (projModal) projModal.hidden = true;
 });
 
-// Toggle visibility of the QR Station Card in Admin Area
+
 const qrStationCard = document.getElementById("admin-qr-station-card");
 const toggleQrBtn = document.getElementById("btn-toggle-qr-station");
 toggleQrBtn?.addEventListener("click", () => {
@@ -1353,7 +1313,7 @@ async function loadAdmin() {
   await Promise.all([loadAdminChallenges(), loadAdminWins(), loadAdminClubs()]);
 }
 
-// Dynamic Round Matchups for Admin Generator
+
 const ROUND_MATCHUPS = {
   "Round 1 (Classic 10 min)": ["Match 1 (T1 vs T6)", "Match 2 (T2 vs T5)", "Match 3 (T3 vs T4)"],
   "Round 2 (Duck Chess)": ["Match 1 (T5 vs T3)", "Match 2 (T1 vs T2)", "Match 3 (T6 vs T4)"],
@@ -1373,7 +1333,7 @@ roundSelect?.addEventListener("change", () => {
   }
 });
 
-// Dual QR Generator (Winner & Draw simultaneously)
+
 async function generateBothMatchQRs(round, match) {
   const msgEl = $("#challenge-msg");
   setMsg(msgEl, "Generating match QR codes...", true);
@@ -1483,7 +1443,7 @@ $("#close-dual-qr")?.addEventListener("click", () => {
   if (card) card.hidden = true;
 });
 
-// Quick 1-click generators
+
 $("#btn-admin-win-qr")?.addEventListener("click", () => {
   const round = roundSelect?.value || "Round 1 (Classic 10 min)";
   const match = matchSelect?.value || "Match 1";
@@ -1602,7 +1562,7 @@ window.deleteQR = async function (id) {
   }
 };
 
-// Wins / Scans Log
+
 async function loadAdminWins() {
   const list = $("#win-list");
   const filter = $("#win-filter")?.value || "";
@@ -1613,7 +1573,7 @@ async function loadAdminWins() {
     const data = await api(`admin/wins?status=${encodeURIComponent(filter)}`);
     const wins = data.wins || [];
 
-    // Also check total pending wins to show batch approve button
+
     const allWinsData = filter === "" ? data : await api("admin/wins").catch(() => ({ wins: [] }));
     const allPending = (allWinsData.wins || []).filter((w) => w.status === "pending");
     const approveAllBtn = $("#btn-approve-all-pending");
@@ -1729,7 +1689,7 @@ window.deleteWin = async function (id) {
   }
 };
 
-// 6 Clubs Manager
+
 async function loadAdminClubs() {
   const container = $("#admin-clubs-list");
   if (!container) return;
@@ -1810,9 +1770,7 @@ $("#btn-reset-tournament")?.addEventListener("click", async () => {
   }
 });
 
-// ========================================================
-// 5. ATMOSPHERE PARTICLES CANVAS (ORIGINAL THEME PRESERVED)
-// ========================================================
+
 (function initAtmosphere() {
   const canvas = $("#atmosphere-canvas");
   if (!canvas) return;
@@ -1834,9 +1792,9 @@ $("#btn-reset-tournament")?.addEventListener("click", async () => {
 
   function pickColor() {
     const roll = Math.random();
-    if (roll < 0.55) return { r: 121, g: 174, b: 68 }; // Green
-    if (roll < 0.85) return { r: 223, g: 51, b: 49 }; // Red
-    return { r: 248, g: 250, b: 249 }; // Snow White
+    if (roll < 0.55) return { r: 121, g: 174, b: 68 };
+    if (roll < 0.85) return { r: 223, g: 51, b: 49 };
+    return { r: 248, g: 250, b: 249 };
   }
 
   class Particle {
@@ -1924,9 +1882,7 @@ $("#btn-reset-tournament")?.addEventListener("click", async () => {
   animate();
 })();
 
-// ========================================================
-// INITIAL LOAD
-// ========================================================
+
 window.addEventListener("DOMContentLoaded", () => {
   checkClubSession();
   loadLeaderboard();
