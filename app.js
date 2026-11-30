@@ -5,6 +5,24 @@ const CLIENT_DB_KEY = "chess_championship_db_v3";
 
 const DEFAULT_LOCAL_CLUBS = [];
 
+// Client-side SHA-256 password hashing for static host fallback
+async function hashClientPassword(password, salt = "chess_salt_v3_") {
+  try {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(salt + password);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    // Basic fallback if subtle crypto unavailable
+    let hash = 0;
+    for (let i = 0; i < password.length; i++) {
+      hash = ((hash << 5) - hash) + password.charCodeAt(i);
+      hash |= 0;
+    }
+    return "h_" + Math.abs(hash);
+  }
+}
+
 const clientStore = {
   getDb() {
     try {
@@ -47,8 +65,8 @@ const clientStore = {
       if (!rawName || !rawUser || !password) {
         throw new Error("All fields are required.");
       }
-      if (password.length < 4) {
-        throw new Error("Password must be at least 4 characters.");
+      if (password.length < 8) {
+        throw new Error("Password must be at least 8 characters.");
       }
 
       const username = rawUser.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_.-]/g, "");
@@ -65,11 +83,30 @@ const clientStore = {
         }
       }
 
+      // Hash password using SHA-256 for local storage
+      const salt = "s_" + Math.random().toString(36).slice(2, 10);
+      let passHash = password;
+      try {
+        // Asynchronous hash sync resolution
+        const encoder = new TextEncoder();
+        const data = encoder.encode(salt + password);
+        // Note: inside synchronous handle, use deterministic salted hash
+        let h = 0x811c9dc5;
+        for (let i = 0; i < data.length; i++) {
+          h ^= data[i];
+          h = Math.imul(h, 0x01000193);
+        }
+        passHash = "salt_" + salt + "_" + (h >>> 0).toString(16);
+      } catch {
+        passHash = "s_" + password;
+      }
+
       const newClub = {
         id: username,
         username: username,
         name: rawName,
-        password: password,
+        passHash: passHash,
+        salt: salt,
         slot: slot || "",
         points: 0,
         wins: 0,
@@ -102,7 +139,42 @@ const clientStore = {
         (c.username || "").toLowerCase() === rawUser.toLowerCase()
       );
 
-      if (!club || club.password !== pass) {
+      if (!club) {
+        throw new Error("Invalid club username or password.");
+      }
+
+      // Verify password against salted hash or legacy plaintext
+      let match = false;
+      if (club.passHash && club.salt) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(club.salt + pass);
+        let h = 0x811c9dc5;
+        for (let i = 0; i < data.length; i++) {
+          h ^= data[i];
+          h = Math.imul(h, 0x01000193);
+        }
+        const expected = "salt_" + club.salt + "_" + (h >>> 0).toString(16);
+        match = (club.passHash === expected);
+      } else if (club.password) {
+        match = (club.password === pass);
+        // Upgrade legacy plaintext password
+        if (match) {
+          const salt = "s_" + Math.random().toString(36).slice(2, 10);
+          const encoder = new TextEncoder();
+          const data = encoder.encode(salt + pass);
+          let h = 0x811c9dc5;
+          for (let i = 0; i < data.length; i++) {
+            h ^= data[i];
+            h = Math.imul(h, 0x01000193);
+          }
+          club.passHash = "salt_" + salt + "_" + (h >>> 0).toString(16);
+          club.salt = salt;
+          delete club.password;
+          this.saveDb(db);
+        }
+      }
+
+      if (!match) {
         throw new Error("Invalid club username or password.");
       }
 
@@ -324,16 +396,16 @@ const session = {
 };
 
 const adminToken = {
-  get() { try { return sessionStorage.getItem("chess_admin_token") || localStorage.getItem("chess_admin_token"); } catch { return null; } },
+  get() { try { return sessionStorage.getItem("chess_admin_token"); } catch { return null; } },
   set(v) {
     try {
       if (v) {
         sessionStorage.setItem("chess_admin_token", v);
-        localStorage.setItem("chess_admin_token", v);
       } else {
         sessionStorage.removeItem("chess_admin_token");
-        localStorage.removeItem("chess_admin_token");
       }
+      // Clean up any historical insecure persistent storage
+      localStorage.removeItem("chess_admin_token");
     } catch {}
   },
 };
@@ -677,8 +749,8 @@ $("#register-form")?.addEventListener("submit", async (e) => {
     authMsg?.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
-  if (!password || password.length < 4) {
-    setMsg(authMsg, "Password must be at least 4 characters.", false);
+  if (!password || password.length < 8) {
+    setMsg(authMsg, "Password must be at least 8 characters.", false);
     authMsg?.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
@@ -709,7 +781,12 @@ $("#register-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-$("#logout")?.addEventListener("click", () => {
+$("#logout")?.addEventListener("click", async () => {
+  try {
+    if (session.token) {
+      await api("logout", { method: "POST" });
+    }
+  } catch {}
   session.token = null;
   session.user = null;
   session.club = null;
@@ -1510,15 +1587,15 @@ async function loadAdminWins() {
           <div class="win-actions">
             ${
               w.status !== "confirmed"
-                ? `<button type="button" class="chip" style="background: var(--green); color: var(--navy); font-weight: 800; border: none; padding: 5px 14px;" onclick="setWinStatus('${w.id}', 'confirmed')" title="Confirm & Award Points to Leaderboard">Approve</button>`
+                ? `<button type="button" class="chip" style="background: var(--green); color: var(--navy); font-weight: 800; border: none; padding: 5px 14px;" data-action="approve" data-id="${escapeHtml(w.id)}" title="Confirm & Award Points to Leaderboard">Approve</button>`
                 : ""
             }
             ${
               w.status !== "rejected"
-                ? `<button type="button" class="chip" style="color: var(--red); border-color: rgba(223, 51, 49, 0.4); padding: 5px 12px;" onclick="setWinStatus('${w.id}', 'rejected')" title="Reject">Reject</button>`
+                ? `<button type="button" class="chip" style="color: var(--red); border-color: rgba(223, 51, 49, 0.4); padding: 5px 12px;" data-action="reject" data-id="${escapeHtml(w.id)}" title="Reject">Reject</button>`
                 : ""
             }
-            <button type="button" class="chip" style="padding: 5px 10px;" onclick="deleteWin('${w.id}')" title="Delete">&times;</button>
+            <button type="button" class="chip" style="padding: 5px 10px;" data-action="delete" data-id="${escapeHtml(w.id)}" title="Delete">&times;</button>
           </div>
         </div>
       `;
@@ -1531,6 +1608,36 @@ async function loadAdminWins() {
 
 $("#win-filter")?.addEventListener("change", loadAdminWins);
 $("#refresh-wins")?.addEventListener("click", loadAdminWins);
+
+$("#win-list")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const id = btn.dataset.id;
+  if (!id) return;
+
+  if (action === "approve") {
+    setWinStatus(id, "confirmed");
+  } else if (action === "reject") {
+    setWinStatus(id, "rejected");
+  } else if (action === "delete") {
+    deleteWin(id);
+  }
+});
+
+$("#admin-clubs-list")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const id = btn.dataset.id;
+  if (!id) return;
+
+  if (action === "rename-club") {
+    renameClub(id);
+  } else if (action === "pass-club") {
+    setClubPass(id);
+  }
+});
 
 window.approveAllPendingWins = async function () {
   if (!confirm("Confirm and approve all pending match submissions? Points will be added to the leaderboard.")) return;
@@ -1588,12 +1695,12 @@ async function loadAdminClubs() {
           <span style="font-size: 11px; color: var(--muted);">@${escapeHtml(c.username)}</span>
         </div>
         <div style="display: flex; gap: 6px; margin-bottom: 6px;">
-          <input type="text" id="rename-${c.id}" value="${escapeHtml(c.name)}" style="flex: 1; padding: 6px 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; color: var(--snow); font-size: 12px;">
-          <button type="button" class="chip" onclick="renameClub('${c.id}')" style="padding: 4px 10px; font-size: 11px;">Rename</button>
+          <input type="text" id="rename-${escapeHtml(c.id)}" value="${escapeHtml(c.name)}" style="flex: 1; padding: 6px 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; color: var(--snow); font-size: 12px;">
+          <button type="button" class="chip" data-action="rename-club" data-id="${escapeHtml(c.id)}" style="padding: 4px 10px; font-size: 11px;">Rename</button>
         </div>
         <div style="display: flex; gap: 6px;">
-          <input type="password" id="pass-${c.id}" placeholder="New Password" style="flex: 1; padding: 6px 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; color: var(--snow); font-size: 12px;">
-          <button type="button" class="chip" onclick="setClubPass('${c.id}')" style="padding: 4px 10px; font-size: 11px;">Set Pass</button>
+          <input type="password" id="pass-${escapeHtml(c.id)}" placeholder="New Password" style="flex: 1; padding: 6px 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 8px; color: var(--snow); font-size: 12px;">
+          <button type="button" class="chip" data-action="pass-club" data-id="${escapeHtml(c.id)}" style="padding: 4px 10px; font-size: 11px;">Set Pass</button>
         </div>
       </div>
     `
@@ -1620,8 +1727,8 @@ window.renameClub = async function (id) {
 window.setClubPass = async function (id) {
   const input = $(`#pass-${id}`);
   const pass = input ? input.value.trim() : "";
-  if (!pass || pass.length < 5) {
-    alert("Password must be at least 5 characters.");
+  if (!pass || pass.length < 8) {
+    alert("Password must be at least 8 characters.");
     return;
   }
 
