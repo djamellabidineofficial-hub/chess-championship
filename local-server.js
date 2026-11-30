@@ -13,8 +13,13 @@ if (fs.existsSync(envFile)) {
     if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
   }
 }
-if (!process.env.QR_SECRET) process.env.QR_SECRET = "chess_tournament_secret_key_2026";
-if (!process.env.ADMIN_TOKEN) process.env.ADMIN_TOKEN = "eco-aware can access the admin mode";
+
+if (!process.env.ADMIN_TOKEN) {
+  console.warn("⚠️  WARNING: ADMIN_TOKEN is not set in environment. Set ADMIN_TOKEN in .env for admin access.");
+}
+if (!process.env.QR_SECRET) {
+  console.warn("⚠️  WARNING: QR_SECRET is not set in environment. Set QR_SECRET in .env for signing match QR codes.");
+}
 
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
 const { generateExcelDatabase } = require("./export_excel.js");
@@ -111,7 +116,7 @@ http
     console.log(`====================================================`);
     console.log(`♟️ Six Clubs Chess Championship Platform Running!`);
     console.log(`URL: http://localhost:${PORT}`);
-    console.log(`Arbiter Admin Token: ${process.env.ADMIN_TOKEN}`);
+    console.log(`Admin Status: ${process.env.ADMIN_TOKEN ? "Configured in Environment" : "NOT CONFIGURED"}`);
     console.log(`Data persists in: ${DATA_FILE}`);
     console.log(`====================================================`);
   });

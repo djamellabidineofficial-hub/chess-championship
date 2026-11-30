@@ -8,6 +8,74 @@ try {
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const bcrypt = require("bcryptjs");
+
+const BCRYPT_ROUNDS = 12;
+
+// AES-256-GCM Encryption at Rest for sensitive data
+function getEncryptionKey() {
+  const rawKey = process.env.ENCRYPTION_KEY;
+  if (!rawKey) return null;
+  // If hex string (64 chars), convert from hex; otherwise hash raw string to 32 bytes
+  if (/^[0-9a-fA-F]{64}$/.test(rawKey)) {
+    return Buffer.from(rawKey, "hex");
+  }
+  return crypto.createHash("sha256").update(rawKey).digest();
+}
+
+function encryptData(text) {
+  const key = getEncryptionKey();
+  if (!key || text === undefined || text === null) return text;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  let encrypted = cipher.update(String(text), "utf8", "base64");
+  encrypted += cipher.final("base64");
+  const authTag = cipher.getAuthTag().toString("base64");
+  return `enc:v1:${iv.toString("base64")}:${authTag}:${encrypted}`;
+}
+
+function decryptData(data) {
+  const key = getEncryptionKey();
+  if (!key || typeof data !== "string" || !data.startsWith("enc:v1:")) return data;
+  try {
+    const parts = data.split(":");
+    if (parts.length !== 5) return data;
+    const iv = Buffer.from(parts[2], "base64");
+    const authTag = Buffer.from(parts[3], "base64");
+    const encryptedText = parts[4];
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(authTag);
+    let decrypted = decipher.update(encryptedText, "base64", "utf8");
+    decrypted += decipher.final("utf8");
+    return decrypted;
+  } catch (err) {
+    console.error("Decryption failed:", err.message);
+    return null;
+  }
+}
+
+// Password hashing with bcrypt (cost >= 12) + backward-compatible scrypt verify
+const hashPassword = async (password) => {
+  return await bcrypt.hash(password, BCRYPT_ROUNDS);
+};
+
+const verifyPassword = async (password, storedHash, storedSalt) => {
+  if (!storedHash) return false;
+  // Modern bcrypt hash starts with $2a$, $2b$, or $2y$
+  if (storedHash.startsWith("$2")) {
+    return await bcrypt.compare(password, storedHash);
+  }
+  // Backward compatibility: scrypt fallback for existing accounts
+  if (storedSalt) {
+    try {
+      const attemptHash = crypto.scryptSync(password, storedSalt, 64).toString("hex");
+      return safeEqual(attemptHash, storedHash);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
 
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "..", "..", "data.json");
 
@@ -58,14 +126,29 @@ const fallbackLocalStore = {
   },
 };
 
-const json = (status, body) => ({
+const ALLOWED_ORIGINS = [
+  "https://djamellabidineofficial-hub.github.io",
+  "http://localhost:3000",
+  "http://localhost:8888",
+];
+
+function getCorsOrigin(event) {
+  const origin = (event.headers["origin"] || "").trim();
+  return ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+}
+
+const json = (status, body, event) => ({
   statusCode: status,
   headers: {
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": event ? getCorsOrigin(event) : ALLOWED_ORIGINS[0],
     "Access-Control-Allow-Headers": "Content-Type, Authorization, x-admin-token",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
   },
   body: JSON.stringify(body),
 });
@@ -86,7 +169,10 @@ const store = () => {
   return fallbackLocalStore;
 };
 
-const QR_SECRET = process.env.QR_SECRET || "chess_tournament_secret_key_2026";
+const QR_SECRET = process.env.QR_SECRET;
+if (!QR_SECRET) {
+  console.error("SECURITY: QR_SECRET environment variable is not set. QR signing will fail.");
+}
 
 const signResult = (id, outcome, points) =>
   crypto.createHmac("sha256", QR_SECRET).update(`${id}|${outcome}|${points}`).digest("hex").slice(0, 16);
@@ -100,11 +186,6 @@ const safeEqual = (a, b) => {
     return false;
   }
 };
-
-const hashPassword = (password, salt = crypto.randomBytes(16).toString("hex")) => ({
-  salt,
-  hash: crypto.scryptSync(password, salt, 64).toString("hex"),
-});
 
 // Initially empty: Clubs appear as they register
 const DEFAULT_CLUBS = [];
@@ -197,20 +278,38 @@ async function ensureClubsAndSettings() {
 async function currentUser(event) {
   const token = (event.headers["authorization"] || "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
-  return (await store().get(`sessions/${token}`, { type: "json" })) || null;
+  const rawSession = await store().get(`sessions/${token}`, { type: "json" });
+  if (!rawSession) return null;
+  
+  // Decrypt session if encrypted
+  let session = rawSession;
+  if (rawSession.encrypted) {
+    const decryptedPayload = decryptData(rawSession.data);
+    if (!decryptedPayload) return null;
+    try {
+      session = JSON.parse(decryptedPayload);
+    } catch {
+      return null;
+    }
+  }
+
+  // Check session expiry (24 hours)
+  if (session.expiresAt && Date.now() > session.expiresAt) {
+    try { await store().delete(`sessions/${token}`); } catch {}
+    return null;
+  }
+  return session;
 }
 
 function isAdmin(event) {
-  const token = (event.headers["x-admin-token"] || "").trim().toLowerCase();
+  const token = (event.headers["x-admin-token"] || "").trim();
   if (!token) return false;
-  const configured = (process.env.ADMIN_TOKEN || "eco-aware can access the admin mode").trim().toLowerCase();
-  return (
-    safeEqual(token, configured) ||
-    safeEqual(token, "eco-aware can access the admin mode") ||
-    safeEqual(token, "chess-admin") ||
-    safeEqual(token, "admin") ||
-    safeEqual(token, "admin123")
-  );
+  const configured = (process.env.ADMIN_TOKEN || "").trim();
+  if (!configured) {
+    console.error("SECURITY: ADMIN_TOKEN environment variable is not set. Admin access denied.");
+    return false;
+  }
+  return safeEqual(token.toLowerCase(), configured.toLowerCase());
 }
 
 async function createSession(username, clubData = {}) {
@@ -222,9 +321,69 @@ async function createSession(username, clubData = {}) {
     clubEmblem: clubData.emblem || "♟",
     clubColor: clubData.color || "#F59E0B",
     createdAt: Date.now(),
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000, // 24 hours
   };
-  await store().setJSON(`sessions/${token}`, sessionData);
+
+  if (getEncryptionKey()) {
+    const encryptedRecord = {
+      encrypted: true,
+      data: encryptData(JSON.stringify(sessionData)),
+      createdAt: sessionData.createdAt,
+      expiresAt: sessionData.expiresAt,
+    };
+    await store().setJSON(`sessions/${token}`, encryptedRecord);
+  } else {
+    await store().setJSON(`sessions/${token}`, sessionData);
+  }
+
   return token;
+}
+
+// In-memory rate limiting and login attempt tracker per IP / client
+const loginAttempts = new Map();
+const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
+const MAX_FAILED_ATTEMPTS = 5;
+
+function getClientIp(event) {
+  const headers = event.headers || {};
+  return (
+    headers["x-nf-client-connection-ip"] ||
+    headers["client-ip"] ||
+    headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+    "127.0.0.1"
+  );
+}
+
+function checkRateLimit(ip, prefix = "auth") {
+  const key = `${prefix}:${ip}`;
+  const now = Date.now();
+  const record = loginAttempts.get(key);
+  if (!record) return { allowed: true };
+
+  // Clear expired window
+  if (now - record.firstAttempt > RATE_LIMIT_WINDOW) {
+    loginAttempts.delete(key);
+    return { allowed: true };
+  }
+
+  if (record.count >= MAX_FAILED_ATTEMPTS) {
+    const retryAfterSeconds = Math.ceil((record.firstAttempt + RATE_LIMIT_WINDOW - now) / 1000);
+    return { allowed: false, retryAfter: retryAfterSeconds };
+  }
+
+  return { allowed: true };
+}
+
+function recordFailedAttempt(ip, prefix = "auth") {
+  const key = `${prefix}:${ip}`;
+  const now = Date.now();
+  const record = loginAttempts.get(key) || { count: 0, firstAttempt: now };
+  record.count += 1;
+  loginAttempts.set(key, record);
+}
+
+function resetFailedAttempts(ip, prefix = "auth") {
+  loginAttempts.delete(`${prefix}:${ip}`);
 }
 
 exports.handler = async (event) => {
@@ -233,9 +392,10 @@ exports.handler = async (event) => {
     return {
       statusCode: 204,
       headers: {
-        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Origin": getCorsOrigin(event),
         "Access-Control-Allow-Headers": "Content-Type, Authorization, x-admin-token",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+        "Vary": "Origin",
       },
       body: "",
     };
@@ -243,6 +403,15 @@ exports.handler = async (event) => {
 
   const route = event.path.replace(/^.*\/api\/?/, "").replace(/\/$/, "");
   const method = event.httpMethod;
+
+  // CSRF / Origin Validation on state-changing methods
+  if (["POST", "PUT", "DELETE"].includes(method)) {
+    const originHeader = (event.headers["origin"] || "").trim().toLowerCase();
+    if (originHeader && !ALLOWED_ORIGINS.some(allowed => originHeader === allowed.toLowerCase())) {
+      console.warn(`CSRF: Blocked state-changing request from unauthorized origin: ${originHeader}`);
+      return json(403, { error: "Forbidden: Request origin not allowed." }, event);
+    }
+  }
 
   let body = {};
   try {
@@ -284,7 +453,7 @@ exports.handler = async (event) => {
         conditions: DEFAULT_CONDITIONS,
         announcement: "",
       };
-      return json(200, { settings });
+      return json(200, { settings }, event);
     }
 
     // ========================================================
@@ -293,6 +462,12 @@ exports.handler = async (event) => {
 
     // POST /api/login -> Log in as one of the clubs
     if (method === "POST" && route === "login") {
+      const clientIp = getClientIp(event);
+      const rateCheck = checkRateLimit(clientIp, "login");
+      if (!rateCheck.allowed) {
+        return json(429, { error: `Too many failed login attempts. Please try again in ${rateCheck.retryAfter} seconds.` }, event);
+      }
+
       let username = String(body.username || "").trim().toLowerCase();
       const sanitized = username.replace(/\s+/g, "_").replace(/[^a-z0-9_.-]/g, "");
       const password = String(body.password || "");
@@ -306,12 +481,35 @@ exports.handler = async (event) => {
       }
 
       if (!user) {
-        return json(401, { error: "Club username not found. Please check your username or register a new club account." });
+        recordFailedAttempt(clientIp, "login");
+        return json(401, { error: "Invalid username or password." }, event);
       }
 
-      const attempt = hashPassword(password, user.salt);
-      if (!safeEqual(attempt.hash, user.hash)) {
-        return json(401, { error: "Incorrect password. If using a default club, default password is: chess123" });
+      const isValidPassword = await verifyPassword(password, user.hash, user.salt);
+      if (!isValidPassword) {
+        recordFailedAttempt(clientIp, "login");
+        return json(401, { error: "Invalid username or password." }, event);
+      }
+
+      // Reset login attempt count on success
+      resetFailedAttempts(clientIp, "login");
+
+      // Upgrade legacy scrypt hash to bcrypt if needed
+      if (!user.hash.startsWith("$2")) {
+        try {
+          const newBcryptHash = await hashPassword(password);
+          user.hash = newBcryptHash;
+          delete user.salt;
+          await s.setJSON(`users/${user.username}`, user);
+          const clubRec = await s.get(`clubs/${user.clubId || user.username}`, { type: "json" });
+          if (clubRec) {
+            clubRec.hash = newBcryptHash;
+            delete clubRec.salt;
+            await s.setJSON(`clubs/${clubRec.id || user.username}`, clubRec);
+          }
+        } catch (upgradeErr) {
+          console.warn("Password hash upgrade skipped:", upgradeErr.message);
+        }
       }
 
       const clubInfo = club || (await s.get(`clubs/${user.clubId || user.username}`, { type: "json" })) || user;
@@ -338,32 +536,39 @@ exports.handler = async (event) => {
       const password = String(body.password || "");
       const slot = String(body.slot || "").trim().toUpperCase();
 
-      const slotEmblems = { T1: "♞", T2: "♚", T3: "♛", T4: "♜", T5: "♝", T6: "♟" };
-      const slotColors = { T1: "#F59E0B", T2: "#EAB308", T3: "#A855F7", T4: "#3B82F6", T5: "#94A3B8", T6: "#10B981" };
-      const emblem = body.emblem || slotEmblems[slot] || "♟";
-      const color = body.color || slotColors[slot] || "#F59E0B";
-
-      if (!username || username.length < 2) {
-        return json(400, { error: "Please enter a valid Club Username (at least 2 letters or numbers)." });
+      if (!username || username.length < 2 || username.length > 30) {
+        return json(400, { error: "Please enter a valid Club Username (2 to 30 characters)." }, event);
       }
-      if (password.length < 4) {
-        return json(400, { error: "Password must be at least 4 characters." });
+      if (!clubName || clubName.length < 2 || clubName.length > 50) {
+        return json(400, { error: "Club display name must be between 2 and 50 characters." }, event);
+      }
+      if (password.length < 8 || password.length > 128) {
+        return json(400, { error: "Password must be between 8 and 128 characters." }, event);
       }
       if (slot && !/^T[1-6]$/.test(slot)) {
-        return json(400, { error: "Tournament slot must be between T1 and T6 (or leave blank for Open Club)." });
+        return json(400, { error: "Tournament slot must be between T1 and T6 (or leave blank for Open Club)." }, event);
       }
+
+      const slotEmblems = { T1: "♞", T2: "♚", T3: "♛", T4: "♜", T5: "♝", T6: "♟" };
+      const slotColors = { T1: "#F59E0B", T2: "#EAB308", T3: "#A855F7", T4: "#3B82F6", T5: "#94A3B8", T6: "#10B981" };
+      
+      let emblem = body.emblem || slotEmblems[slot] || "♟";
+      if (typeof emblem !== "string" || emblem.length > 4) emblem = "♟";
+
+      let color = body.color || slotColors[slot] || "#F59E0B";
+      if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color)) color = "#F59E0B";
       if (await s.get(`users/${username}`, { type: "json" })) {
-        return json(409, { error: `Username "${username}" is already registered. If this is your club, please Sign In, or choose another username.` });
+        return json(409, { error: `Username "${username}" is already registered. If this is your club, please Sign In, or choose another username.` }, event);
       }
       if (slot) {
         const existingClubs = await listAll("clubs/");
         const customClaim = existingClubs.find((c) => c.slot === slot && !c.username.startsWith("club") && c.username !== username);
         if (customClaim) {
-          return json(409, { error: `Tournament slot ${slot} is already represented by "${customClaim.name}". Please choose another slot or select Open Club.` });
+          return json(409, { error: `Tournament slot ${slot} is already represented by "${customClaim.name}". Please choose another slot or select Open Club.` }, event);
         }
       }
 
-      const { salt, hash } = hashPassword(password);
+      const hash = await hashPassword(password);
       const displayName = slot ? `${slot} — ${clubName || username}` : (clubName || username);
       const newUser = {
         username,
@@ -371,7 +576,6 @@ exports.handler = async (event) => {
         slot,
         emblem,
         color,
-        salt,
         hash,
         createdAt: Date.now(),
       };
@@ -384,7 +588,6 @@ exports.handler = async (event) => {
         slot,
         emblem,
         color,
-        salt,
         hash,
         createdAt: Date.now(),
       });
@@ -395,13 +598,26 @@ exports.handler = async (event) => {
         token,
         username,
         club: { id: username, name: newUser.name, emblem: newUser.emblem, color: newUser.color, slot: newUser.slot },
-      });
+      }, event);
+    }
+
+    // POST /api/logout -> Invalidate active session token
+    if (method === "POST" && route === "logout") {
+      const token = (event.headers["authorization"] || "").replace(/^Bearer\s+/i, "");
+      if (token) {
+        if (typeof s.delete === "function") {
+          await s.delete(`sessions/${token}`);
+        } else {
+          await s.setJSON(`sessions/${token}`, null);
+        }
+      }
+      return json(200, { ok: true, message: "Logged out successfully." }, event);
     }
 
     // GET /api/me -> Current logged-in club profile
     if (method === "GET" && route === "me") {
       const session = await currentUser(event);
-      if (!session) return json(401, { error: "Not logged in." });
+      if (!session) return json(401, { error: "Not logged in." }, event);
 
       const club = (await s.get(`clubs/${session.clubId}`, { type: "json" })) || (await s.get(`users/${session.username}`, { type: "json" }));
       const wins = await listAll("wins/");
@@ -504,7 +720,7 @@ exports.handler = async (event) => {
           recentMatches: club.recentMatches.slice(-5).reverse(), // Last 5 matches
         }));
 
-      return json(200, { rows, totalScans: confirmedWins.length });
+      return json(200, { rows, totalScans: confirmedWins.length }, event);
     }
 
     // ========================================================
@@ -514,11 +730,14 @@ exports.handler = async (event) => {
     // POST /api/scan -> Logged in club submits a scanned QR code
     if (method === "POST" && route === "scan") {
       const user = await currentUser(event);
-      if (!user) return json(401, { error: "Please log in with your club account before scanning." });
+      if (!user) return json(401, { error: "Please log in with your club account before scanning." }, event);
 
       const rawCode = String(body.code || "").trim();
       if (!rawCode) {
-        return json(400, { error: "No QR code detected. Please scan or enter the code." });
+        return json(400, { error: "No QR code detected. Please scan or enter the code." }, event);
+      }
+      if (rawCode.length > 500) {
+        return json(400, { error: "QR payload exceeds maximum allowed size (500 characters)." }, event);
       }
 
       // 1. Try to parse JSON structured payload
@@ -767,23 +986,31 @@ exports.handler = async (event) => {
     // GET /api/my-scans -> Returns all scans performed by logged-in club
     if (method === "GET" && (route === "my-scans" || route === "my-wins")) {
       const user = await currentUser(event);
-      if (!user) return json(401, { error: "Please log in first." });
+      if (!user) return json(401, { error: "Please log in first." }, event);
 
       const wins = await listAll("wins/");
       const myScans = wins
         .filter((w) => w.username === user.username || w.clubId === user.clubId)
         .sort((a, b) => b.createdAt - a.createdAt);
 
-      return json(200, { scans: myScans });
+      return json(200, { scans: myScans }, event);
     }
 
     // ========================================================
     // 5. ADMIN / ARBITER PORTAL
     // ========================================================
     if (route.startsWith("admin")) {
-      if (!isAdmin(event)) {
-        return json(401, { error: "Unauthorized: Invalid Arbiter/Admin token." });
+      const clientIp = getClientIp(event);
+      const adminRate = checkRateLimit(clientIp, "admin");
+      if (!adminRate.allowed) {
+        return json(429, { error: `Too many failed admin authentication attempts. Locked for ${adminRate.retryAfter} seconds.` }, event);
       }
+
+      if (!isAdmin(event)) {
+        recordFailedAttempt(clientIp, "admin");
+        return json(401, { error: "Unauthorized: Invalid Arbiter/Admin token." }, event);
+      }
+      resetFailedAttempts(clientIp, "admin");
 
       // POST /api/admin/generate-qr -> Arbiter generates a new match QR code
       if (method === "POST" && route === "admin/generate-qr") {
@@ -837,7 +1064,7 @@ exports.handler = async (event) => {
       // GET /api/admin/challenges -> List all generated QR codes
       if (method === "GET" && route === "admin/challenges") {
         const challenges = (await listAll("challenges/")).sort((a, b) => b.createdAt - a.createdAt);
-        return json(200, { challenges });
+        return json(200, { challenges }, event);
       }
 
       // DELETE /api/admin/challenges/:id -> Delete a QR code
@@ -849,7 +1076,7 @@ exports.handler = async (event) => {
         } else {
           await s.setJSON(`challenges/${id}`, null);
         }
-        return json(200, { ok: true, deleted: id });
+        return json(200, { ok: true, deleted: id }, event);
       }
 
       // GET /api/admin/wins -> View all match submissions / scans
@@ -864,7 +1091,7 @@ exports.handler = async (event) => {
         if (filterClub) {
           wins = wins.filter((w) => w.username === filterClub || w.clubId === filterClub);
         }
-        return json(200, { wins });
+        return json(200, { wins }, event);
       }
 
       // POST /api/admin/wins/:id -> Confirm or reject a scan
@@ -872,17 +1099,17 @@ exports.handler = async (event) => {
       if (method === "POST" && winStatusMatch) {
         const winId = winStatusMatch[1];
         const win = await s.get(`wins/${winId}`, { type: "json" });
-        if (!win) return json(404, { error: "Scan record not found." });
+        if (!win) return json(404, { error: "Scan record not found." }, event);
 
         const newStatus = body.status;
         if (!["confirmed", "rejected", "pending"].includes(newStatus)) {
-          return json(400, { error: "Invalid status. Must be confirmed, rejected, or pending." });
+          return json(400, { error: "Invalid status. Must be confirmed, rejected, or pending." }, event);
         }
 
         win.status = newStatus;
         win.reviewedAt = Date.now();
         await s.setJSON(`wins/${winId}`, win);
-        return json(200, { ok: true, win });
+        return json(200, { ok: true, win }, event);
       }
 
       // DELETE /api/admin/wins/:id -> Delete a scan record
@@ -893,7 +1120,7 @@ exports.handler = async (event) => {
         } else {
           await s.setJSON(`wins/${winId}`, null);
         }
-        return json(200, { ok: true, deleted: winId });
+        return json(200, { ok: true, deleted: winId }, event);
       }
 
       // POST /api/admin/wins-approve-all -> Confirm all pending scans in one action
@@ -907,7 +1134,7 @@ exports.handler = async (event) => {
           await s.setJSON(`wins/${w.id}`, w);
           count++;
         }
-        return json(200, { ok: true, approvedCount: count });
+        return json(200, { ok: true, approvedCount: count }, event);
       }
 
       // POST /api/admin/manual-score -> Arbiter adds manual score adjustment
@@ -916,11 +1143,12 @@ exports.handler = async (event) => {
         const points = Number(body.points);
         const reason = String(body.reason || "Arbiter adjustment").trim();
 
-        if (!clubUsername) return json(400, { error: "Club username is required." });
-        if (isNaN(points)) return json(400, { error: "Valid point value is required." });
+        if (!clubUsername || clubUsername.length > 50) return json(400, { error: "Valid club username is required." }, event);
+        if (isNaN(points) || points < -10 || points > 10) return json(400, { error: "Valid point value between -10 and +10 is required." }, event);
+        if (reason.length > 150) return json(400, { error: "Reason cannot exceed 150 characters." }, event);
 
         const club = (await s.get(`clubs/${clubUsername}`, { type: "json" })) || (await s.get(`users/${clubUsername}`, { type: "json" }));
-        if (!club) return json(404, { error: "Club not found." });
+        if (!club) return json(404, { error: "Club not found." }, event);
 
         const manualWin = {
           id: crypto.randomUUID(),
@@ -937,7 +1165,7 @@ exports.handler = async (event) => {
         };
 
         await s.setJSON(`wins/${manualWin.id}`, manualWin);
-        return json(201, { ok: true, manualWin });
+        return json(201, { ok: true, manualWin }, event);
       }
 
       // POST /api/admin/conditions -> Update tournament conditions & announcement
@@ -949,7 +1177,7 @@ exports.handler = async (event) => {
         settings.updatedAt = Date.now();
 
         await s.setJSON("settings/tournament", settings);
-        return json(200, { ok: true, settings });
+        return json(200, { ok: true, settings }, event);
       }
 
       // POST /api/admin/clubs -> Update club details or reset passwords
@@ -959,26 +1187,26 @@ exports.handler = async (event) => {
         const newPassword = String(body.password || "").trim();
 
         const club = await s.get(`clubs/${clubId}`, { type: "json" });
-        if (!club) return json(404, { error: "Club not found." });
+        if (!club) return json(404, { error: "Club not found." }, event);
 
         if (newName) club.name = newName;
-        if (newPassword && newPassword.length >= 5) {
-          const { salt, hash } = hashPassword(newPassword);
-          club.salt = salt;
-          club.hash = hash;
+        if (newPassword && newPassword.length >= 8) {
+          const newBcryptHash = await hashPassword(newPassword);
+          delete club.salt;
+          club.hash = newBcryptHash;
 
           // Update users/ record as well
           const userRec = await s.get(`users/${club.username}`, { type: "json" });
           if (userRec) {
-            userRec.salt = salt;
-            userRec.hash = hash;
+            delete userRec.salt;
+            userRec.hash = newBcryptHash;
             userRec.name = club.name;
             await s.setJSON(`users/${club.username}`, userRec);
           }
         }
 
         await s.setJSON(`clubs/${clubId}`, club);
-        return json(200, { ok: true, club });
+        return json(200, { ok: true, club }, event);
       }
 
       // POST /api/admin/reset -> Reset tournament scores and scans
@@ -1001,13 +1229,13 @@ exports.handler = async (event) => {
           }
         }
 
-        return json(200, { ok: true, message: "Tournament scores and scans have been successfully reset." });
+        return json(200, { ok: true, message: "Tournament scores and scans have been successfully reset." }, event);
       }
     }
 
-    return json(404, { error: "Endpoint not found." });
+    return json(404, { error: "Endpoint not found." }, event);
   } catch (err) {
     console.error("API Error:", err);
-    return json(500, { error: err.message || "Internal server error." });
+    return json(500, { error: "Internal server error." }, event);
   }
 };
